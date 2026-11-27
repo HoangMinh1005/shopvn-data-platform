@@ -72,6 +72,8 @@ MKT_FILES = Gauge(
     ["state"],
 )
 MKT_FAILED = Gauge("shopvn_marketplace_failed", "Latest marketplace workflow failed")
+LOGISTICS_COUNTS = Gauge("shopvn_logistics_orders", "Latest Logistics cohort counts", ["result"])
+LOGISTICS_FAILED = Gauge("shopvn_logistics_failed", "Latest Logistics workflow failed")
 MKT_COMPLETE = Gauge(
     "shopvn_marketplace_complete", "Latest requested all-partner coverage complete"
 )
@@ -172,6 +174,9 @@ def poll():
             with ops.connection() as conn:
                 latest = conn.execute(
                     "SELECT * FROM ops.pipeline_run ORDER BY started_at DESC LIMIT 1"
+                ).fetchone()
+                logistics = conn.execute(
+                    "SELECT * FROM ops.logistics_run ORDER BY started_at DESC LIMIT 1"
                 ).fetchone()
                 success = conn.execute(
                     "SELECT max(finished_at) t FROM ops.pipeline_run WHERE status='success'"
@@ -315,6 +320,11 @@ def poll():
                         ).timestamp()
                     )
             OPEN_ALERTS.clear()
+            if logistics:
+                for name in ("requested", "found", "not_found", "transport_failed", "request_attempts"):
+                    value = logistics[name]
+                    LOGISTICS_COUNTS.labels(name).set(float("nan") if value is None else value)
+                LOGISTICS_FAILED.set(logistics["status"] == "failed")
             for item in alerts:
                 OPEN_ALERTS.labels(item["kind"]).set(item["n"])
             STATUS = {
@@ -324,6 +334,7 @@ def poll():
                 "inventory_current": inventory_current,
                 "last_eod_business_date": last_eod,
                 "marketplace": marketplace,
+                "logistics": logistics,
                 "open_alerts": alerts,
                 "open_alerts_by_run": alert_runs,
                 "last_poll": now.isoformat(),

@@ -46,6 +46,12 @@ ALTER TABLE ops.marketplace_run ADD COLUMN IF NOT EXISTS reconciliation_delta nu
 ALTER TABLE ops.marketplace_run ADD COLUMN IF NOT EXISTS formula_warnings bigint;
 ALTER TABLE ops.marketplace_run ADD COLUMN IF NOT EXISTS excluded_status_rows bigint;
 ALTER TABLE ops.marketplace_run ADD COLUMN IF NOT EXISTS capture_completed_at timestamptz;
+CREATE TABLE IF NOT EXISTS ops.logistics_run (
+ run_key text PRIMARY KEY, dag_run_id text NOT NULL, start_date date NOT NULL,
+ end_date date NOT NULL, status text NOT NULL, requested bigint, found bigint,
+ not_found bigint, transport_failed bigint, request_attempts bigint, capture_sha256 text,
+ started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz
+);
 """
 
 

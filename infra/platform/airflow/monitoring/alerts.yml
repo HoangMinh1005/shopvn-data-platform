@@ -56,3 +56,7 @@ groups:
         expr: shopvn_marketplace_deadline_missed == 1
         labels: {severity: critical}
         annotations: {summary: 'Current D-1 complete scheduled marketplace publication absent by 08:00 Vietnam'}
+      - alert: ShopVNLogisticsFailed
+        expr: shopvn_logistics_failed == 1 or shopvn_logistics_orders{result="transport_failed"} > 0
+        labels: {severity: critical}
+        annotations: {summary: 'Logistics workflow or transport failed; do not infer delivery failure'}
