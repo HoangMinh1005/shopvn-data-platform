@@ -4,6 +4,16 @@ Ngày thực hiện: 2026-11-11. Core storage spike, direct Finance và Airflow/
 
 Cập nhật sau refactor: [refactor evidence](refactor.json) và [bản đồ code](../architecture/code-structure.md). Các kết quả Airflow hiện đã được chạy lại với package/tầng xử lý mới.
 
+## S3 đến S6 — Kiểm chứng local ngày 27/11/2026
+
+Xem [evidence tổng hợp](stages3-6.json) và [runbook S3–S6](../runbooks/stages3-6-local.md). Thứ tự S3–S7 được xác nhận theo PL-005; chưa triển khai S7.
+
+- **S3 Logistics:** Airflow `manual__s3_recovery_20261127` success và đối soát Trino: toàn bộ 6.298 order direct ngày 30/06, 5.291 found, 1.007 not_found, 0 lỗi transport còn lại. 126 batch thành công, ba lỗi transport và một HTTP 500 đã thử lại. Three-process replay và forced DQ fail giữ nguyên certified snapshot. Chưa backfill cả tháng; OPS07 chưa đủ phê duyệt.
+- **S4 Subject marts:** 9 mart đã được ghi vào Iceberg, query Trino và đối soát FIN02 1.648.602.104.364 VND, product sales/ratings, current stock 5.053.681 và NULL guard. Ba replay candidate cùng snapshot refs/counts không đổi published snapshots. Không đủ lịch sử để publish cohort/velocity/sell-through theo nguồn hiện có; partial marketplace không được xếp hạng như tháng complete.
+- **S5 Streaming:** một broker Kafka KRaft local, Spark đọc ba microbatch bounded, resume sau lỗi session, restart không input và replay cùng dataset. 906 offsets, 600 duplicate records, 1 event ID conflict, 99 completed orders mô phỏng vẫn không đổi sau replay. Quarantine giữ 1 invalid key do BOM và 6 bản conflict trên toàn bộ offsets. Snapshot FIN02/commerce/current stock/inventory availability giữ nguyên.
+- **S6 BI:** 5 dashboard/16 chart data API pass, FIN02 lọc 30/06 trả hai kênh; Trino cho `superset_reader` đọc mart, từ chối Gold và DML. Runtime export không chứa local secrets. Chưa review UI/người dùng không-admin và không dùng ACL local như xác thực production.
+- **Regression:** 133 unit/reference tests và lint pass. Các số test Spark S1/S2 ở bên dưới là evidence theo mốc lịch sử, không phải lần chạy mới của toàn bộ suites.
+
 ## S2 — Implementation/self-verification PASS ngày 12/11/2026
 
 [Evidence aggregate S2](stage2.json), [runbook S2](../runbooks/stage2-marketplace-finance.md), [kế hoạch/checklist](../architecture/mvp-implementation-plan.md). Đây là self-verification kỹ thuật; nhóm còn review và xác nhận đóng stage. Không tự mở S3/Kafka/Superset.

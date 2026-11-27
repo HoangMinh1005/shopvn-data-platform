@@ -1,0 +1,232 @@
+{
+  "status": "local_implementation_and_scoped_verification",
+  "verified_at_utc": "2026-11-27T09:12:51.827933+00:00",
+  "s3": {
+    "airflow_dag": "manual__s3_recovery_20261127",
+    "cohort": [
+      "2026-06-30",
+      "2026-06-30"
+    ],
+    "request_attempt_codes": {
+      "200": 126,
+      "transport": 3,
+      "500": 1
+    },
+    "status": "passed",
+    "replays": 3,
+    "validation": {
+      "status": "validated",
+      "capture_sha256": "db8a90ffbce158c4b7dd069f88c967a1fb1bbb0aeae418034c154341b7a5f0ed",
+      "requested": 6298,
+      "counts": {
+        "success": 5291,
+        "not_found": 1007,
+        "transport_failed": 0
+      },
+      "candidate_rows": 164,
+      "totals": {
+        "orders": 6298,
+        "terminal": 4087,
+        "delivered": 3748,
+        "failed": 223,
+        "returned": 116,
+        "duration_n": 3748,
+        "duration_seconds": 797913900,
+        "attempt_n": 5291,
+        "redelivery_n": 342,
+        "eta_n": 3748,
+        "late_n": 1079
+      }
+    },
+    "certified_snapshot_before_and_after": 2249601884226762054,
+    "forced_failure_blocks_publish": true
+  },
+  "s4": {
+    "status": "passed",
+    "replays": 3,
+    "counts": {
+      "mart_customer_spend_daily": 106349,
+      "mart_customer_spend_monthly": 44490,
+      "mart_customer_cohort": 44490,
+      "mart_campaign_daily": 10877,
+      "mart_direct_discount_daily": 60,
+      "mart_product_sales_daily": 296205,
+      "mart_product_rating_daily": 31039,
+      "mart_inventory_availability": 2000,
+      "mart_product_rank_monthly": 10000
+    },
+    "certified_snapshot_ids_before_and_after": {
+      "mart_customer_spend_daily": 2769958344833041917,
+      "mart_customer_spend_monthly": 7757303423510445413,
+      "mart_customer_cohort": 7654956807480336578,
+      "mart_campaign_daily": 3260059557381222159,
+      "mart_direct_discount_daily": 3805861230544409611,
+      "mart_product_sales_daily": 7254362664776846295,
+      "mart_product_rating_daily": 8813984535066109195,
+      "mart_inventory_availability": 1196521454722951865,
+      "mart_product_rank_monthly": 3397643752337382297
+    },
+    "input_snapshot_ids": {
+      "orders_input": 6553083975233553268,
+      "sales_input": 5248039430492946147,
+      "products_input": 794869005107786616,
+      "customers_input": 5096745986237039111,
+      "channels_input": 3677766085199994382,
+      "direct_release": 6974095290032123794,
+      "sales_release": 7368464676143649987,
+      "stock_input": 5259892293696545908,
+      "vouchers_input": 4854803813931868048,
+      "reviews_input": 7149114405571523038,
+      "movements_input": 5533476098459845215
+    },
+    "finance_reconciled_vnd": "1648602104364.00"
+  },
+  "s5": {
+    "status": "passed",
+    "before": {
+      "batch_id": 2,
+      "offsets": 302,
+      "accepted": 298,
+      "rejections": 3,
+      "duplicates": 1,
+      "conflict_ids": 1,
+      "completed_orders": 99,
+      "amount_vnd": 3326194000
+    },
+    "after": {
+      "batch_id": 3,
+      "offsets": 906,
+      "accepted": 299,
+      "rejections": 7,
+      "duplicates": 600,
+      "conflict_ids": 1,
+      "completed_orders": 99,
+      "amount_vnd": 3326194000
+    },
+    "no_input_restart_unchanged": true,
+    "official_snapshot_ids_before_and_after": {
+      "analytics.mart_fin02_daily": 6974095290032123794,
+      "analytics.mart_commerce_finance_daily": 7368464676143649987,
+      "analytics.current_stock": 5259892293696545908,
+      "analytics.mart_inventory_availability": 1196521454722951865
+    },
+    "trino_simulated_totals": [
+      1,
+      99,
+      3326194000,
+      "simulated"
+    ],
+    "connector_sha256": {
+      "spark-sql-kafka-0-10_2.12-3.5.9.jar": "fed393dcc3ef70611fe3d4f35ae78a8ea7c55301fd4cdd66c5dc97fcfaa5a00f",
+      "spark-token-provider-kafka-0-10_2.12-3.5.9.jar": "e82612e6070438c5ea48b08c74f367a6d214a390bdf6dcf3ff316dca592ddda5",
+      "kafka-clients-3.4.1.jar": "9d0a9058c8ede79db6e54ae378ed16fe8d1bead2894635a4aa6aa0b7981668c6",
+      "commons-pool2-2.11.1.jar": "ea0505ee7515e58b1ac0e686e4d1a5d9f7d808e251a61bc371aa0595b9963f83"
+    }
+  },
+  "s6": {
+    "status": "passed",
+    "dashboards": {
+      "shopvn-finance": [
+        {
+          "chart_id": 1,
+          "name": "Direct FIN02 sau hoàn tiền",
+          "rows_returned": 60
+        },
+        {
+          "chart_id": 2,
+          "name": "Marketplace net và độ phủ",
+          "rows_returned": 90
+        },
+        {
+          "chart_id": 3,
+          "name": "Giá trị hàng so sánh theo kênh",
+          "rows_returned": 150
+        },
+        {
+          "chart_id": 4,
+          "name": "Lịch dự kiến T cộng 15 không phải tiền đã nhận",
+          "rows_returned": 90
+        }
+      ],
+      "shopvn-operations": [
+        {
+          "chart_id": 5,
+          "name": "Độ phủ API theo ngày và kết quả lấy",
+          "rows_returned": 2
+        },
+        {
+          "chart_id": 6,
+          "name": "Tỷ lệ giao hàng và mẫu số theo đơn vị vận chuyển",
+          "rows_returned": 2
+        },
+        {
+          "chart_id": 7,
+          "name": "Nguyên nhân giao thất bại theo khu vực",
+          "rows_returned": 49
+        }
+      ],
+      "shopvn-customer": [
+        {
+          "chart_id": 8,
+          "name": "Chi tiêu direct proxy theo ngày và hạng quan sát",
+          "rows_returned": 120
+        },
+        {
+          "chart_id": 9,
+          "name": "Top khách direct theo tháng proxy",
+          "rows_returned": 20
+        },
+        {
+          "chart_id": 10,
+          "name": "Mua lại 30 ngày và inactivity 90 ngày",
+          "rows_returned": 30
+        },
+        {
+          "chart_id": 11,
+          "name": "Đơn dùng voucher theo chiến dịch không phải ROI",
+          "rows_returned": 200
+        }
+      ],
+      "shopvn-product": [
+        {
+          "chart_id": 12,
+          "name": "Sản lượng và giá trị hàng theo sản phẩm",
+          "rows_returned": 200
+        },
+        {
+          "chart_id": 13,
+          "name": "Đánh giá sản phẩm chỉ kênh direct",
+          "rows_returned": 200
+        },
+        {
+          "chart_id": 14,
+          "name": "Tồn hiện tại và chỉ số khả dụng",
+          "rows_returned": 200
+        },
+        {
+          "chart_id": 16,
+          "name": "Mặt hàng bán nhanh hoặc chậm chỉ xếp hạng tháng đủ dữ liệu",
+          "rows_returned": 168
+        }
+      ],
+      "shopvn-simulated": [
+        {
+          "chart_id": 15,
+          "name": "Đơn mô phỏng không cộng vào báo cáo chính thức",
+          "rows_returned": 1
+        }
+      ]
+    },
+    "time_filter_rows": 2,
+    "direct_fin02_vnd": "1648602104364.00",
+    "read_only_and_no_gold": true,
+    "export_no_local_secrets": true
+  },
+  "remaining": [
+    "Independent S2 and S3–S6 review",
+    "Logistics full-month execution beyond the validated full-day cohort",
+    "OPS07 scope and source limitations, including insufficient inventory and customer history",
+    "Superset browser UX and non-admin viewer acceptance beyond API smoke checks",
+    "S7: integration/load/restore/retention hardening and final MVP acceptance"
+  ]
+}

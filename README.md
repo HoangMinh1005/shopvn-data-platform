@@ -6,13 +6,14 @@ Dự án phân tích thương mại điện tử với Spark Lakehouse, Iceberg 
 
 - Đã tổ chức tài liệu, ghi nhận nghiệp vụ đã duyệt và khởi tạo Git repository.
 - Có Compose cho ba nguồn PostgreSQL, Logistics API và SFTP.
-- Core Spark–Iceberg–MinIO–JDBC Catalog–Trino đã chạy thành công. Direct Finance có Bronze/Silver/Gold, source reconciliation và biểu đồ từ Trino; đã có Airflow orchestration và Prometheus/Grafana giám sát. Kafka/Superset chưa triển khai.
+- Core Spark–Iceberg–MinIO–JDBC Catalog–Trino đã chạy thành công. Direct Finance có Bronze/Silver/Gold, source reconciliation và biểu đồ từ Trino; có Airflow orchestration và Prometheus/Grafana giám sát.
 - ERD và kế hoạch cũ được giữ trong `legacy/`; đọc baseline hiện hành trước khi dùng lại.
 - Chặng 1 đã mở rộng PostgreSQL → Bronze/Silver đủ 9 bảng, SCD2 observed-time/day-as-of, current stock và EOD thật từ go-live. Có 84 unit tests, 19 Spark integration cases, 3 kiểm thử clock trong runtime Airflow, 3 fresh-process Finance replays và smoke test failure → recovery. [Bằng chứng thực thi](docs/verification/README.md) ghi rõ scope đã pass và phần còn thiếu.
 - EOD đầu tiên của ngày 11/11/2026 được chụp tự động lúc 00:00:02,154 ngày 12/11 giờ Việt Nam: 2.000 sản phẩm, 5.053.681 đơn vị tồn. Đây là quan sát gần cutoff trong cửa sổ 60 giây đã duyệt, không phải tồn chính xác tuyệt đối tại 00:00. [Runbook chặng 1](docs/runbooks/stage1-postgres-inventory.md).
 - Nghiệp vụ hiện hành v1.1 đã chốt: FIN02 net customer amount là KPI Finance chính cho direct; inventory chỉ current stock và actual snapshots từ go-live, chặn June backfill. [Biên bản BR31/BR32](docs/business/decisions/2026-11-11-finance-inventory.md).
 - **S2 — SFTP + Finance marketplace** đã có implementation và self-verification: 85 valid files, 3 missing, 2 checksum mismatch; 63.103 accepted sales lines. Certified marketplace reported net 606.161.750.704 VND là tổng quan sát **partial**, không phải tổng tháng đầy đủ hoặc bank cash. [Runbook S2](docs/runbooks/stage2-marketplace-finance.md).
-- Hiện 122 unit tests và 29 Spark cases (4 base + 15 temporal + 10 marketplace), actual Airflow failure/recovery và 3 SFTP fresh-process replays đã pass. Direct-after-marketplace regression giữ nguyên FIN02. S2 chờ nhóm review/duyệt đóng stage; S3–S7 vẫn là đề xuất chờ duyệt theo [kế hoạch chính](docs/architecture/mvp-implementation-plan.md).
+- Mốc S2: 122 unit tests và 29 Spark cases (4 base + 15 temporal + 10 marketplace), actual Airflow failure/recovery và 3 SFTP fresh-process replays đã pass. Direct-after-marketplace regression giữ nguyên FIN02. S2 vẫn chờ nhóm review/duyệt đóng stage.
+- Mốc S3–S6 ngày 27/11/2026: Logistics DAG đối soát ngày 30/06 (6.298 đơn), 9 subject marts đã công bố, Kafka/Spark có luồng mô phỏng riêng, Superset có 5 dashboard/16 biểu đồ. Phạm vi test local và ngoại lệ xem [runbook S3–S6](docs/runbooks/stages3-6-local.md). Thứ tự đã được xác nhận; chưa triển khai S7 theo [kế hoạch chính](docs/architecture/mvp-implementation-plan.md).
 
 ## Tài liệu bắt đầu
 

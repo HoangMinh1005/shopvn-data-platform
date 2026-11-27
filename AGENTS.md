@@ -6,9 +6,9 @@ source for stage order, scope, approval state, and checklists. Business rules an
 the original project requirements remain authoritative for business correctness.
 
 - Stage 2 is SFTP ingestion and marketplace Finance, not Kafka/simulator.
-- Stage 1 is complete within its documented scope. Stage 3–7 numbering/order in
-  plan version 1.0 is proposed, not approved historical agreement. Confirm before
-  implementing a stage that is still proposed.
+- Stage 1 is complete within its documented scope. The user approved the S3–S7
+  order and authorized S3–S6 under PL-005 (plan 1.1). This is not S7 execution
+  authority, independent review, or approval of pending KPI exceptions.
 - Do not confuse preparation steps P1–P3 with MVP stages S1–S7.
 - Start work updates with the applicable stage/task ID and scope. A status or
   diagnostic request does not authorize implementing the next stage.

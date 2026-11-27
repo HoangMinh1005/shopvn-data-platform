@@ -1,20 +1,20 @@
 # Kế hoạch triển khai MVP và checklist kiểm soát thay đổi
 
-Phiên bản kế hoạch: **1.0**, cập nhật **12/11/2026**, ngày/giờ nghiệp vụ theo Asia/Ho_Chi_Minh. Người quản lý kế hoạch: trưởng nhóm; người phê duyệt đổi phạm vi/thứ tự: người dùng đại diện nhóm. Tên thành viên và deadline thực tế chưa được cung cấp.
+Phiên bản kế hoạch: **1.1**, cập nhật **27/11/2026**, ngày/giờ nghiệp vụ theo Asia/Ho_Chi_Minh. Người quản lý kế hoạch: trưởng nhóm; người phê duyệt đổi phạm vi/thứ tự: người dùng đại diện nhóm. Tên thành viên và deadline thực tế chưa được cung cấp.
 
 ## 1. Điểm chốt phải đọc trước khi làm
 
 | Mục | Giá trị hiện hành |
 |---|---|
-| Stage đã có implementation/evidence | **S1 và S2 — SFTP + Finance marketplace**; S2 chờ nhóm review/ký đóng stage |
-| Stage đang bàn giao | **S2 — SFTP và Finance marketplace** |
+| Stage đã có implementation/evidence | S1–S6 trong phạm vi local; xem phạm vi từng stage, không coi tự kiểm thử là nghiệm thu độc lập |
+| Stage đang bàn giao | **S3–S6** theo [runbook](../runbooks/stages3-6-local.md); S3 mới đối soát một ngày, S6 mới kiểm chứng API/SQL |
 | Trạng thái S2 | Code và self-verification đã hoàn tất; không tự nhận đã có review độc lập |
-| Công việc tiếp theo | Nhóm review S2-10/evidence; xác nhận thứ tự S3–S7 trước khi mở stage mới |
-| Kafka/simulator | Không thuộc S2; đặt ở S5 trong đề xuất dưới đây |
+| Công việc tiếp theo | Review S2-10 và S3–S6; xác nhận phạm vi Logistics/backfill và các giới hạn KPI còn lại trước nghiệm thu |
+| Kafka/simulator | Không thuộc S2; triển khai ở S5 |
 | Quyền triển khai S2 | Người dùng đã yêu cầu “Hãy hoàn thiện S2”; không bao gồm tự mở S3/Kafka/Superset |
-| Trạng thái phê duyệt lộ trình | S1 có bằng chứng; S2 đã được xác nhận trong hội thoại; **thứ tự/đánh số S3–S7 là đề xuất chờ duyệt** |
+| Trạng thái phê duyệt lộ trình | **Thứ tự S3–S7 đã được xác nhận ngày 27/11/2026; chỉ S3–S6 được yêu cầu triển khai** |
 
-Repo chưa lưu đủ bản lộ trình 7 chặng cũ trong hội thoại. Vì vậy S3–S7 bên dưới là **phương án chuẩn hóa để nhóm review**, không được gọi là bản cũ đã được duyệt. Không tự đổi S2 sang Kafka vì một thành phần khác cũng chưa hoàn thành. Muốn triển khai stage còn là đề xuất phải xác nhận với người dùng trước.
+Thứ tự hiện hành được duyệt theo PL-005, không suy diễn từ bản lộ trình lịch sử. Không đổi phạm vi/KPI hoặc coi duyệt thứ tự là duyệt ngoại lệ nghiệp vụ. S7 chưa được giao triển khai.
 
 Tài liệu này là nguồn duy nhất về **thứ tự stage, phạm vi và checklist tiến độ**. [Yêu cầu gốc](../sources/01_project_requirements.md), [nghiệp vụ v1.1](../business/business-rules-v1.md), [KPI contracts](../business/kpi-contracts-v1.md) và quyết định đã duyệt vẫn quyết định tính đúng nghiệp vụ. Kế hoạch không tự sửa hoặc miễn yêu cầu đề bài.
 
@@ -28,7 +28,7 @@ Từ nay dùng `S1…S7` cho các stage MVP. Các mục profiling/contract/spike
 - [x] PostgreSQL đã nạp đủ 9 bảng; customer/product SCD2 theo thời điểm quan sát, day-as-of và initial fallback có nhãn.
 - [x] Current stock và EOD thật đã đối soát; EOD ngày 11/11 được chụp 00:00:02,153998 ngày 12/11 VN, trong cửa sổ đã duyệt.
 - [x] Người dùng phục hồi nguồn ngày 12/11; kiểm tra đọc lại thấy đúng volume PostgreSQL cũ, số dòng 9 bảng và Finance/tồn kho khớp. API health và SFTP authentication đã kiểm tra. Đây **không phải** một lần chạy lại toàn bộ DAG sau restore.
-- [x] Core lakehouse, Airflow và local monitoring đã có implementation; SFTP/marketplace pipeline đã bổ sung ở S2. API ingestion, Kafka và Superset chưa triển khai.
+- [x] Core lakehouse, Airflow và local monitoring đã có implementation; SFTP/marketplace pipeline đã bổ sung ở S2. S3–S6 bổ sung Logistics ingestion, subject marts, Kafka demo và Superset local, có [kết quả kiểm chứng theo phạm vi](../verification/README.md).
 
 Counts tham chiếu PostgreSQL: orders 211806, order_items 444142, returns 4215, customers 50000, products 2000, vouchers 200, inventory 2000, inventory_transactions 439722, product_reviews 41226. FIN02 direct = **1648602104364.00 VND**; current stock tại mốc kiểm tra = **5053681** đơn vị.
 
@@ -52,11 +52,11 @@ Các số trên là baseline của một snapshot, không phải hằng số b�
 |---|---|---|---|---|
 | S1 | PostgreSQL 9 bảng, SCD2/day-as-of, actual inventory | Core/refactor/ops đã có | Hoàn thành trong scope ghi nhận | 0; sửa regression nếu phát sinh |
 | **S2** | **SFTP + Finance marketplace** | S1 | **Implementation/self-tests PASS; chờ nhóm review** | Review và sửa nếu phát sinh |
-| S3 | Logistics API + Operations | S1; làm sau S2 trong đề xuất này | Đề xuất chờ duyệt | 3–5 ngày công |
-| S4 | Customer/Marketing + Product/Inventory marts còn thiếu | S1, S2; S3 cho return/logistics liên quan | Đề xuất chờ duyệt | 4–6 ngày công |
-| S5 | Simulator + Kafka + Spark Structured Streaming | Batch contracts ổn định sau S2–S4 | Đề xuất chờ duyệt | 4–6 ngày công |
-| S6 | Superset + dashboard nghiệp vụ | Certified marts; S5 cho trang simulated | Đề xuất chờ duyệt | 2–4 ngày công |
-| S7 | Hardening local, nghiệm thu và bàn giao MVP | Các stage thuộc scope được duyệt đã pass | Đề xuất chờ duyệt | 3–5 ngày công |
+| S3 | Logistics API + Operations | S1, S2 | Local DAG/Trino/3 replay đạt cho 30/06; chưa full-month/OPS07 | Scope/ngoại lệ và review |
+| S4 | Customer/Marketing + Product/Inventory marts còn thiếu | S1, S2; S3 cho return/logistics liên quan | 9 mart công bố và đối soát local; KPI thiếu nguồn vẫn unavailable | Review và xử lý ngoại lệ |
+| S5 | Simulator + Kafka + Spark Structured Streaming | Batch contracts ổn định sau S2–S4 | Kafka/Spark demo pipeline, restart/replay/conflict đã kiểm thử | Review; load x3 ở S7 |
+| S6 | Superset + dashboard nghiệp vụ | Certified marts; S5 cho trang simulated | 5 dashboard/16 chart qua API, test ACL và export; UX/người xem chưa nghiệm thu | Review trên browser/quyền xem |
+| S7 | Hardening local, nghiệm thu và bàn giao MVP | Các stage thuộc scope được duyệt đã pass | Thứ tự đã duyệt; chưa giao thực hiện | 3–5 ngày công |
 
 Ước lượng là effort tham khảo, không phải cam kết ngày hoàn thành. Chưa có năng lực máy, lịch thành viên và ngày bảo vệ nên chưa gán deadline lịch. S2–S7 khoảng 20–32 ngày công nếu giữ nguyên scope đề xuất, chưa cộng thời gian chờ duyệt/nguồn/sửa lỗi lớn. Review lại sau khi S2 có số đo thực tế.
 
@@ -204,11 +204,11 @@ Nguồn file được bake sẵn; LATE trong failure manifest là tình huống 
 - [x] Actual SFTP pipeline chạy toàn 01–30/06 cho ba partner; source/Spark/Trino khớp, 3 missing + 2 corrupt vẫn có nhãn partial.
 - [x] 3 fresh-process replays và actual Airflow failure/recovery pass; direct-after-marketplace regression pass.
 - [x] Mart Finance marketplace/cross-channel và settlement views đúng basis, có source lineage/publication metadata.
-- [ ] Nhóm review/handoff và ký đóng stage. S3–S7 vẫn chờ duyệt, không tự mở stage tiếp theo.
+- [ ] Nhóm review/handoff và ký đóng S2; việc giao triển khai S3–S6 không thay cho review độc lập.
 
-## 6. S3–S7 — Đề xuất chi tiết chờ duyệt thứ tự
+## 6. S3–S7 — Phạm vi và checklist theo thứ tự đã xác nhận
 
-Các checkbox sau đều chưa hoàn thành trong phạm vi stage đề xuất. Việc S1 đã có một phần nền tảng không đồng nghĩa cả stage sau đã pass.
+Chỉ đánh dấu hoàn thành theo evidence. Việc S1 đã có một phần nền tảng không đồng nghĩa cả stage sau đã pass.
 
 ### S3 — Logistics API và Operations
 
@@ -223,6 +223,8 @@ Các checkbox sau đều chưa hoàn thành trong phạm vi stage đề xuất. 
 - [ ] S3-07: Fixtures bao phủ từng HTTP failure, live sample/incremental coverage được ghi đúng; không coi mẫu 50 order là full API ingestion. Có scope full extract hoặc giới hạn còn lại được duyệt.
 - [ ] Cổng đóng: 3 replay cùng accepted input đã lưu có count/sum/status không đổi, fail/recovery không làm mất bản hợp lệ, Trino đọc được mart và runbook API đã review. Không ép ba lần gọi API live có lỗi ngẫu nhiên thành cùng số liệu bằng cách xóa missing/failure audit.
 
+Tự kiểm thử 27/11: 6.298 đơn ngày 30/06, 5.291 found, 1.007 not_found, 0 lỗi transport còn lại; 3 replay và negative gate không đổi snapshot. Chưa lấy đủ tháng, chưa review độc lập; `OPS07` vẫn không publish. Timestamp có offset mới tham gia timing, không tự suy timezone.
+
 ### S4 — Hoàn thiện Customer/Marketing, Inventory/Product và model đích
 
 Đầu vào: S1–S3 và certified sales data. Đầu ra: các marts UC1/UC3/UC4 còn thiếu; không hứa KPI nguồn không hỗ trợ.
@@ -236,9 +238,11 @@ Các checkbox sau đều chưa hoàn thành trong phạm vi stage đề xuất. 
 - [ ] S4-07: Hoàn thiện các field/grains trong data dictionary có nguồn; phần thiếu được ghi exception riêng, không tạo cột giả để khớp ERD.
 - [ ] Cổng đóng: mỗi KPI có fixture độc lập, SQL/source reconciliation, null/coverage tests, 3 replay checks và mapping yêu cầu→output/ngoại lệ rõ ràng.
 
+Tự kiểm thử 27/11: 9 mart local, các Gold audit/dimension hỗ trợ và đối soát Trino. 30/90-day cohort, days-of-stock và sell-through thiếu lịch sử giữ NULL. Xếp hạng sản phẩm chỉ trên tháng/kênh đủ độ phủ; không khẳng định đã khôi phục lịch sử gốc hoặc có đầy đủ fixture độc lập cho mọi trường/KPI.
+
 ### S5 — Simulator, Kafka và Spark Structured Streaming
 
-Đây là mở rộng đã chọn cho định hướng dự án, **không phải S2** và không thay thế batch official publication. Chưa triển khai khi chưa xác nhận thứ tự S3–S7.
+Đây là mở rộng đã chọn cho định hướng dự án, **không phải S2** và không thay thế batch official publication.
 
 - [ ] S5-01: Chốt event schema version, event_id/type/time/produced_at/source/data_origin, aggregate key và update/order-version contract; giới hạn rate, duration, số event và seed để dừng/replay được.
 - [ ] S5-02: Chọn một slice orders/order_items có lifecycle nhất quán; không phát ngẫu nhiên event gây orphan rồi bỏ qua mà không audit. Thay đổi tier/product dùng stream test cô lập nếu cần kiểm chứng SCD.
@@ -247,6 +251,8 @@ Các checkbox sau đều chưa hoàn thành trong phạm vi stage đề xuất. 
 - [ ] S5-05: Checkpoint ổn định, replay/restart/late/out-of-order/backpressure tests; không drop late financial events chỉ để dashboard xanh. Semantics là at-least-once + idempotent, không claim end-to-end exactly-once khi chưa chứng minh.
 - [ ] S5-06: Có lag/throughput/error metrics, controlled shutdown và batch reconciliation; official/source Finance và actual inventory không bị stream simulated cập nhật.
 - [ ] Cổng đóng: bounded load run đúng contract, duplicates/conflicts/late và restart có evidence; source certified snapshots không đổi; demo simulated được gắn nhãn rõ.
+
+Tự kiểm thử 27/11: 906 offsets sau replay, 99 đơn mô phỏng hoàn tất, 1 event ID conflict, nguồn chính thức không đổi. Spark resume checkpoint, no-input restart và bounded microbatch đã chạy. Chưa phải benchmark tải, HA hoặc chứng minh exactly-once.
 
 ### S6 — Superset và dashboard nghiệp vụ
 
@@ -259,6 +265,8 @@ Các checkbox sau đều chưa hoàn thành trong phạm vi stage đề xuất. 
 - [ ] S6-05: Mọi dashboard có business date, data_as_of, published_at, source/simulated label và coverage; nguồn chỉ June không hiện freshness hiện tại đã đạt.
 - [ ] S6-06: Query/dashboard totals đối soát lại Trino và published baseline; export versioned dashboard assets và hướng dẫn import trên môi trường mới.
 - [ ] Cổng đóng: trả lời được các câu hỏi UC1–UC4 hoặc chỉ rõ ngoại lệ đã duyệt, không cần SSH; reviewer kiểm tra filter/cross-filter/tổng tiền và quyền xem.
+
+Tự kiểm thử 27/11: 5 dashboard/16 chart qua API, lọc ngày FIN02, denied Gold/DML, export không chứa local secrets. Chưa review browser/cross-filter và phân quyền người xem độc lập; không coi user label Trino local là production authentication.
 
 ### S7 — Hardening local, nghiệm thu và bàn giao MVP
 
@@ -286,11 +294,11 @@ HA nhiều node, Kubernetes, autoscaling, multi-region DR và production RBAC/ha
 | UC4 Inventory/Product | S1 actual stock, S2 cross-channel, S4, S6 | June stock/sell-through/forecast thiếu nguồn phải là ngoại lệ, không fabricated data |
 | Ba nguồn, Airflow, DQ, PII, schema evolution | S1–S4 từng slice; S7 tích hợp | Connector health/sample test không thay full pipeline/reconciliation |
 | Deadline, recovery, x3 load và backup/restore | Monitoring từ S1, chứng minh S7 | Test bằng mock clock hoặc manual June run không chứng minh daily freshness hiện tại |
-| Streaming/BI theo định hướng nhóm | S5/S6, thứ tự đang đề xuất | Không đổi thứ tự S2; không gọi optional theo đề bài là đã tự được bỏ khỏi scope nhóm |
+| Streaming/BI theo định hướng nhóm | S5/S6 | Không đổi thứ tự S2; không gọi optional theo đề bài là đã tự được bỏ khỏi scope nhóm |
 
 Các điểm còn mở, không tự coi đã duyệt:
 
-- [ ] Xác nhận thứ tự/đánh số S3–S7 ở mục 3; nếu có bản lộ trình cũ đầy đủ thì đối chiếu trước khi chốt.
+- [x] Xác nhận thứ tự/đánh số S3–S7 ở mục 3 theo PL-005.
 - [ ] Điền người thực hiện/reviewer, thời gian khả dụng và lịch bàn giao.
 - [ ] OPS07: bộ return statuses actionable còn pending trong KPI contract; chốt trước publication liên quan, không chặn ingestion S2.
 - [ ] Xác nhận timezone các source timestamps trước KPI phụ thuộc thời gian; không suy từ DB server timezone.
@@ -362,5 +370,6 @@ Stage tiếp theo đã được duyệt / task đầu tiên:
 | PL-002 | 12/11/2026 | Tạo nguồn kế hoạch thống nhất; tách P1–P3 tiền triển khai khỏi S1–S7 MVP; thêm checklist và kiểm soát CR | Theo yêu cầu tạo tài liệu |
 | PL-003 | 12/11/2026 | Đề xuất S3 API, S4 marts còn thiếu, S5 streaming, S6 BI, S7 nghiệm thu | **Chờ người dùng duyệt thứ tự** |
 | PL-004 | 12/11/2026 | Người dùng yêu cầu hoàn thiện S2; triển khai SFTP/marketplace Finance, self-tests và evidence, không tự triển khai S3/Kafka/Superset | Implementation/self-verification PASS; chờ nhóm review đóng stage |
+| PL-005 | 27/11/2026 | Người dùng xác nhận thứ tự S3–S7 và giao thực hiện S3–S6; giữ nguyên KPI, ngoại lệ nguồn và cổng kiểm thử | Đã duyệt thứ tự; S7 không thuộc lượt triển khai |
 
-Việc cần làm sau bàn giao S2: **nhóm review S2-10 và xác nhận đóng stage**, đồng thời duyệt thứ tự S3–S7. Không tự bắt đầu Kafka hoặc một stage chưa được phê duyệt. Đây là cập nhật tiến độ, không đổi thứ tự/phạm vi hoặc business rule version.
+Nhóm vẫn cần review S2-10 và kết quả S3–S6. Không mở S7, không tự thay business rule version.

@@ -1,6 +1,6 @@
 # Kiểm thử
 
-122 unit/reference tests: business rules, contracts, runtime paths, import boundaries, exact Decimal reconciliation, Airflow callbacks/finalizer, inventory cutoff và SFTP/marketplace. Spark suites có 4 base + 15 temporal + 10 marketplace cases trên engine thật, tách khỏi host pytest. S1 còn có 3 clock checks dùng actual Pendulum trong container Airflow; đây là bằng chứng riêng, không gộp như unit host.
+133 unit/reference tests: business rules, contracts, runtime paths, import boundaries, exact Decimal reconciliation, Airflow callbacks/finalizer, inventory cutoff, SFTP/marketplace, Logistics HTTP/denominators và simulated order contract. Spark suites có 4 base + 15 temporal + 10 marketplace cases trên engine thật, tách khỏi host pytest. S1 còn có 3 clock checks dùng actual Pendulum trong container Airflow; đây là bằng chứng riêng, không gộp như unit host.
 
 ## Unit / CI
 
@@ -63,3 +63,13 @@ Spark fixtures dùng shopvn.stage2_tests với table destinations được injec
 Các runner storage/direct trước đó đã kiểm tra 3 fresh Spark processes và persistence qua restart. CI chạy unit/reference, package build, lint và Compose validation; chưa tự dựng full stack hoặc nguồn thật. [Evidence](../docs/verification/README.md) ghi rõ phần đã chạy.
 
 Fixtures chỉ chứa dữ liệu tổng hợp. Không commit CSV nguồn, HMAC key, passwords hoặc runtime logs. Kafka duplicate/late-event tests và source event-time history không thuộc các kiểm thử chặng 1.
+
+## Kiểm chứng local S3 đến S6
+
+Sau khi triển khai theo [runbook](../docs/runbooks/stages3-6-local.md), dùng các verifier trong `tests/integration/`:
+
+- `verify_stage3_replays.py <capture-folder>`: 3 process và một negative test, không gọi lại API, assert certified snapshot không đổi.
+- `verify_subject_publication.py <capture-folder> <subject-release-folder>`: đối soát Trino trên snapshot kiểm chứng 30/06 và mart đã xuất; kỳ vọng tham chiếu không áp cho nguồn mới đã thay đổi.
+- `verify_stage4_replays.py <subject-release-folder>`: 3 candidate replays, assert pinned refs, counts, published snapshot IDs.
+- `verify_streaming.py`: replay có chủ đích 2 lần bộ event mô phỏng. Tăng offsets của topic demo, không chạy cho topic ngoài repo hoặc consumer đồng thời; assert nguồn thật không thay đổi.
+- `verify_superset.py`: xác thực local, chạy các chart, kiểm tra lọc ngày, ACL âm/dương và export không có secret. Không phải nghiệm thu bằng browser/người dùng không-admin.
