@@ -1,0 +1,49 @@
+services:
+  kafka:
+    image: apache/kafka:3.9.2@sha256:05b4616e0702ef2729327705d54ad6b50ea70b271c4b730fabd2320789fb7b02
+    environment:
+      CLUSTER_ID: pB89J00ESNW3mIbuLbUzSg
+      KAFKA_NODE_ID: '1'
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: '1'
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: '1'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms192m -Xmx384m
+    volumes: [kafka-data:/var/lib/kafka/data]
+    networks: [core]
+    mem_limit: 850m
+    healthcheck:
+      test: [CMD, /opt/kafka/bin/kafka-topics.sh, --bootstrap-server, 'kafka:9092', --list]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+  stream:
+    image: shopvn-readiness-spark:3.5.9-iceberg1.12.0
+    profiles: [job]
+    entrypoint: [/opt/spark/bin/spark-submit]
+    environment:
+      SPIKE_DB_PASSWORD: ${SPIKE_DB_PASSWORD:?Set catalog password}
+      SPIKE_MINIO_USER: ${SPIKE_MINIO_USER:?Set object store user}
+      SPIKE_MINIO_PASSWORD: ${SPIKE_MINIO_PASSWORD:?Set object store password}
+      PYTHONPATH: /workspace/src
+      SPARK_LOCAL_IP: 127.0.0.1
+    volumes:
+      - ../../../src:/workspace/src:ro
+      - ../../../scripts:/workspace/scripts:ro
+      - ../../../runtime:/workspace/runtime
+    networks: [core]
+    mem_limit: 2400m
+networks:
+  core:
+    external: true
+    name: shopvn-readiness_default
+volumes:
+  kafka-data:
