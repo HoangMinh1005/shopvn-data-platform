@@ -1,0 +1,14 @@
+{
+  "catalogs": [
+    {"user":"superset_reader", "catalog":"lakehouse", "allow":"read-only"},
+    {"user":"superset_reader", "allow":"none"},
+    {"allow":"all"}
+  ],
+  "tables": [
+    {"user":"superset_reader", "catalog":"lakehouse", "schema":"analytics", "table":"mart_fin02_daily\\$history", "privileges":["SELECT"]},
+    {"user":"superset_reader", "catalog":"lakehouse", "schema":"analytics", "table":"mart_(fin02_daily|commerce_finance_daily|operations_daily|customer_spend_daily|customer_spend_monthly|customer_cohort|campaign_daily|direct_discount_daily|product_sales_daily|product_rating_daily|product_rank_monthly|inventory_availability)", "privileges":["SELECT"]},
+    {"user":"superset_reader", "catalog":"lakehouse", "schema":"simulated_analytics", "table":"mart_simulated_orders_daily", "privileges":["SELECT"]},
+    {"user":"superset_reader", "privileges":[]},
+    {"privileges":["SELECT","INSERT","DELETE","UPDATE","OWNERSHIP","GRANT_SELECT"]}
+  ]
+}

@@ -1,0 +1,30 @@
+x-app: &app
+  image: shopvn-superset:5.0.0-trino0.337.0
+  build: .
+  environment:
+    SUPERSET_CONFIG_PATH: /app/shopvn/superset_config.py
+    SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Bootstrap Superset secrets}
+    SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Bootstrap Superset admin password}
+  volumes:
+    - .:/app/shopvn:ro
+    - superset-data:/app/superset_home
+  networks: [core]
+services:
+  superset-init:
+    <<: *app
+    command: ['/app/.venv/bin/python', '/app/shopvn/provision.py']
+    mem_limit: 900m
+  superset:
+    <<: *app
+    command: ['/app/.venv/bin/gunicorn', '--workers', '1', '--threads', '4', '--timeout', '120', '--bind', '0.0.0.0:8088', 'superset.app:create_app()']
+    ports: ['127.0.0.1:18088:8088']
+    depends_on:
+      superset-init: {condition: service_completed_successfully}
+    mem_limit: 900m
+    restart: unless-stopped
+networks:
+  core:
+    external: true
+    name: shopvn-readiness_default
+volumes:
+  superset-data:

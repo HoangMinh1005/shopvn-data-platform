@@ -6,11 +6,11 @@ import time
 import urllib.request
 
 
-def trino_query(statement: str) -> list:
+def trino_query(statement: str, *, user: str = "readiness") -> list:
     request = urllib.request.Request(
         os.getenv("TRINO_URL", "http://127.0.0.1:18080").rstrip("/") + "/v1/statement",
         data=statement.encode(),
-        headers={"X-Trino-User": "readiness", "Content-Type": "text/plain"},
+        headers={"X-Trino-User": user, "Content-Type": "text/plain"},
     )
     result = []
     deadline = time.monotonic() + 180
@@ -24,5 +24,5 @@ def trino_query(statement: str) -> list:
         result.extend(payload.get("data", []))
         if "nextUri" not in payload:
             return result
-        request = urllib.request.Request(payload["nextUri"], headers={"X-Trino-User": "readiness"})
+        request = urllib.request.Request(payload["nextUri"], headers={"X-Trino-User": user})
         time.sleep(0.2)
