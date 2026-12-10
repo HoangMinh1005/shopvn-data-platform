@@ -4,6 +4,26 @@ Nền tảng phân tích thương mại điện tử hợp nhất PostgreSQL, Lo
 
 **Trạng thái: MVP local để demo, kiểm thử và bàn giao.** Mở [portal](http://127.0.0.1:18110) khi stack đang chạy. Chưa nghiệm thu production và chưa đạt SLA dữ liệu nguồn D−1 trước 08:00. [Bằng chứng theo scope](docs/verification/README.md) là căn cứ đánh giá.
 
+## Đăng nhập nhanh
+
+Trên máy đã dựng stack, mở các file bên dưới trong thư mục repo để xem mật khẩu. Các địa chỉ chỉ mở được trên máy đang chạy dịch vụ.
+
+| Dịch vụ | Tài khoản | Vị trí xem mật khẩu |
+|---|---|---|
+| [ShopVN Portal](http://127.0.0.1:18110) | Không cần đăng nhập | — |
+| [Superset](http://127.0.0.1:18088) | `admin` | `runtime/superset/credentials.env` → `SUPERSET_ADMIN_PASSWORD` |
+| [Airflow](http://127.0.0.1:18081) | `admin` | `runtime/airflow/local-access.json` → `airflow_password` |
+| [Grafana](http://127.0.0.1:13000) | `admin` | `runtime/airflow/local-access.json` → `grafana_password` |
+
+**Máy mới:** Các file trên không đi theo Git. Sau khi [cài môi trường](#cài-đặt-và-chạy-local) và bật PostgreSQL catalog của lakehouse, chạy từ thư mục gốc repo:
+
+```powershell
+.venv/Scripts/python.exe scripts/bootstrap/bootstrap_airflow.py
+.venv/Scripts/python.exe scripts/bootstrap/bootstrap_superset.py
+```
+
+Lệnh đầu chuẩn bị thông tin đăng nhập Airflow/Grafana; lệnh sau tạo secrets Superset nếu chưa có. Tiếp tục bật dịch vụ theo [Airflow runbook](infra/platform/airflow/README.md) và [Superset runbook](docs/runbooks/stages3-6-local.md#s6-superset). Thông tin truy cập PostgreSQL nguồn, Logistics API và SFTP phải được nhóm cấp riêng để điền vào `.env`. Không gửi hoặc commit `.env`, `credentials.env` hay `local-access.json`.
+
 ## Phạm vi nghiệp vụ
 
 | Phân hệ | Đầu ra và cách đọc |
@@ -64,13 +84,7 @@ Trên Linux, dùng `python3.11 -m venv .venv` và `.venv/bin/python`. Với môi
 3. **Airflow.** Chuẩn bị PostgreSQL reader và pin host key SFTP theo [S1](docs/runbooks/stage1-postgres-inventory.md) và [S2](docs/runbooks/stage2-marketplace-finance.md). Chạy bootstrap, build và up theo [Airflow runbook](infra/platform/airflow/README.md). Không chia sẻ file local access do bootstrap tạo.
 4. **Mart và portal.** Trigger các DAG nguồn theo phạm vi hợp lệ rồi chạy `shopvn_subject_marts`. Với nguồn frozen June, truyền ngày tháng 6 theo [kịch bản demo](docs/runbooks/stage7-mvp-local.md). Mở portal bằng `.venv/Scripts/python.exe -m shopvn.portal`. Tùy chọn bật [Superset](docs/runbooks/stages3-6-local.md#s6-superset).
 
-| Dịch vụ | Local |
-|---|---|
-| Portal | [18110](http://127.0.0.1:18110) |
-| Airflow | [18081](http://127.0.0.1:18081) |
-| Trino | [18080](http://127.0.0.1:18080) |
-| Superset | [18088](http://127.0.0.1:18088) |
-| Grafana / Prometheus | [13000](http://127.0.0.1:13000) / [19090](http://127.0.0.1:19090/alerts) |
+Điểm kiểm tra bổ sung: [Trino :18080](http://127.0.0.1:18080) và [Prometheus alerts :19090](http://127.0.0.1:19090/alerts).
 
 ## Mô phỏng ngang quy mô kênh bán
 
