@@ -1,0 +1,8 @@
+# For a separate Compose project only. Existing named volumes, source ports and metadata are untouched.
+services:
+  minio:
+    ports: !override
+      - '127.0.0.1:29000:9000'
+  trino:
+    ports: !override
+      - '127.0.0.1:28080:8080'
