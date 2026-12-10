@@ -21,7 +21,7 @@ with DAG(
     prepare = PythonOperator(task_id="prepare", python_callable=prepare_folder)
     refresh = SparkSubmitOperator(
         task_id="reconcile_and_publish", conn_id="spark_local", pool="spark_local", durable=False,
-        driver_memory="1g", application="/workspace/scripts/subject_marts_spark.py",
+        driver_memory="1g", application="/workspace/scripts/jobs/subject_marts_spark.py",
         application_args=["{{ ti.xcom_pull(task_ids='prepare') }}/attempt-{{ ti.try_number }}", "--publish"],
         conf={"spark.ui.enabled": "false"},
     )

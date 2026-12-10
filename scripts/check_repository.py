@@ -26,12 +26,17 @@ REQUIRED_PATHS = (
     "infra/sources/docker-compose.yml",
     "infra/platform/README.md",
     "dags",
+    "scripts/bootstrap/bootstrap_airflow.py",
+    "scripts/jobs/direct_sales_spark.py",
+    "scripts/simulation/run_simulation.py",
+    "scripts/verification/s7_isolated_drill.py",
     "src/shopvn",
     "schemas",
     "sql",
     "tests/fixtures",
 )
 MARKDOWN_LINK = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+RUNTIME_SCRIPT = re.compile(r"/workspace/(scripts/[A-Za-z0-9_./-]+\.py)")
 
 
 def run_git(*args: str) -> subprocess.CompletedProcess[str]:
@@ -48,6 +53,14 @@ def main() -> int:
     for relative in REQUIRED_PATHS:
         if not (ROOT / relative).exists():
             errors.append(f"Missing required path: {relative}")
+
+    for folder, pattern in (("dags", "*.py"), ("infra", "*.yml"), ("scripts", "*.py")):
+        for source in (ROOT / folder).rglob(pattern):
+            if "__pycache__" in source.parts:
+                continue
+            for target in RUNTIME_SCRIPT.findall(source.read_text(encoding="utf-8")):
+                if not (ROOT / target).is_file():
+                    errors.append(f"Missing runtime entry point in {source.relative_to(ROOT)}: {target}")
 
     documents = [ROOT / "README.md", ROOT / "CONTRIBUTING.md"]
     for folder in ("docs", "infra", "dags", "src", "schemas", "sql", "scripts", "tests"):

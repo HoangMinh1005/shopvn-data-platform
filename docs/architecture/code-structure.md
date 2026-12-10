@@ -35,7 +35,13 @@ src/shopvn/
   orchestration/              Airflow task adapters, audit, callback, deadline
   monitoring/exporter.py       Exporter Prometheus và health checks
 dags/                         Khai báo dependency, lịch, pool, retry
-scripts/                      Wrapper CLI, bootstrap, profiling, verification/build tools
+scripts/
+  bootstrap/                 Khởi tạo cấu hình và chuẩn bị artifact
+  jobs/                      Adapter Spark-submit và exporter cho Airflow/Compose
+  simulation/                CLI kịch bản Kafka local
+  verification/              Profiling, smoke test, rehearsal và xuất bằng chứng
+  check_repository.py        Kiểm tra repo độc lập
+  legacy/                    Tài liệu lịch sử
 tests/unit/                   Contracts, nghiệp vụ, cấu hình và ranh giới package
 tests/integration/            Kiểm thử Spark thật và saved-snapshot replay
 ```

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from verify_airflow import request
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = [
     "docker",
     "compose",

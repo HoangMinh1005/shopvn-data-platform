@@ -15,7 +15,7 @@ from run_lakehouse_spike import wait_http
 
 from shopvn.clients.trino import trino_query
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 PORT = "http://127.0.0.1:28080"
 PROBE = "SELECT count(*),CAST(sum(amount) AS VARCHAR),count(distinct line_id) FROM lakehouse.readiness.sales_probe"
 SPEC = ROOT / "infra/platform/spike"
@@ -34,7 +34,7 @@ def start(project):
 
 
 def build(project):
-    subprocess.run([sys.executable, str(ROOT / "scripts/fetch_spike_artifacts.py")],
+    subprocess.run([sys.executable, str(ROOT / "scripts/bootstrap/fetch_spike_artifacts.py")],
                    cwd=ROOT, check=True, timeout=900)
     lock = json.loads((SPEC / "verified-lock.json").read_text(encoding="utf-8"))
     pinned = {**lock["jar_sha256"], "minio-source.tar.gz": lock["minio_source_archive_sha256"]}
@@ -75,14 +75,14 @@ def main():
             begin = time.monotonic()
             with (out / f"replay-{i + 1}.log").open("wb") as log:
                 run(project, "run", "--rm", "--no-deps", "spark", "--master", "local[2]", "--driver-memory", "768m",
-                    "--conf", "spark.ui.enabled=false", "/workspace/scripts/spike_spark.py", stdout=log)
+                    "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/spike_spark.py", stdout=log)
             result = trino_query(PROBE)
             assert result == [[2, "325.00", 2]]
             metrics["replays"].append({"seconds": round(time.monotonic() - begin, 2), "result": result})
         if args.load:
             with (out / "load.log").open("wb") as log:
                 run(project, "run", "--rm", "--no-deps", "spark", "--master", "local[2]", "--driver-memory", "768m",
-                    "--conf", "spark.ui.enabled=false", "/workspace/scripts/s7_load_spark.py", stdout=log)
+                    "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/s7_load_spark.py", stdout=log)
             payload = next(line.removeprefix("S7_LOAD=") for line in (out / "load.log").read_text().splitlines()
                            if line.startswith("S7_LOAD="))
             metrics["bounded_load"] = json.loads(payload)

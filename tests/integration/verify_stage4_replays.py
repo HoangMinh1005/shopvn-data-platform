@@ -21,7 +21,7 @@ def verify(path):
     before = {table: snapshot(table) for table in report["rows"]}
     command = ["docker", "compose", "--project-name", "shopvn-readiness", "--env-file", ".env",
                "-f", "infra/platform/spike/compose.yml", "run", "--rm", "--no-deps", "spark", "--master", "local[2]",
-               "--driver-memory", "1g", "--conf", "spark.ui.enabled=false", "/workspace/scripts/subject_marts_spark.py"]
+               "--driver-memory", "1g", "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/subject_marts_spark.py"]
     candidates = []
     for n in range(1, 4):
         base = path / f"replay-{n}"

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from shopvn.clients.trino import trino_query
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ["docker", "compose", "--project-name", "shopvn-readiness", "--env-file", str(ROOT / ".env"),
            "-f", str(ROOT / "infra/platform/spike/compose.yml")]
 

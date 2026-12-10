@@ -32,7 +32,7 @@ with DAG(
         conn_id="spark_local",
         pool="spark_local",
         durable=False,
-        application="/workspace/scripts/marketplace_spark.py",
+        application="/workspace/scripts/jobs/marketplace_spark.py",
         driver_memory="1g",
         application_args=[
             "prepare",
@@ -49,7 +49,7 @@ with DAG(
         conn_id="spark_local",
         pool="spark_local",
         durable=False,
-        application="/workspace/scripts/marketplace_spark.py",
+        application="/workspace/scripts/jobs/marketplace_spark.py",
         driver_memory="1g",
         application_args=["publish", "--run-key", KEY],
         conf={"spark.ui.enabled": "false"},

@@ -13,7 +13,7 @@ from run_lakehouse_spike import compose, wait_http
 from shopvn.clients.trino import trino_query
 from shopvn.ingestion.postgres import extract
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
@@ -37,7 +37,7 @@ def main():
         for index in range(1, 4):
             print(f"Direct Finance fresh Spark process {index}/3", flush=True)
             compose("run", "--rm", "--no-deps", "spark", "--master", "local[2]", "--driver-memory", "1g",
-                    "/workspace/scripts/direct_sales_spark.py", "--snapshot-id", snapshot_id, timeout=900)
+                    "/workspace/scripts/jobs/direct_sales_spark.py", "--snapshot-id", snapshot_id, timeout=900)
             metrics = json.loads((output / "direct-result.json").read_text())
             if metrics["status"] != "passed":
                 raise RuntimeError("Direct job did not pass")

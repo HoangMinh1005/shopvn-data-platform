@@ -9,7 +9,7 @@ from pathlib import Path
 from shopvn.clients.trino import trino_query
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts/verification"))
 from verify_airflow import Airflow  # noqa: E402
 
 DAG = "shopvn_marketplace_finance"

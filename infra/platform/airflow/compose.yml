@@ -87,7 +87,7 @@ services:
     mem_limit: 650m
   pipeline-monitor:
     <<: *airflow
-    command: ['python', '/workspace/scripts/pipeline_monitor.py']
+    command: ['python', '/workspace/scripts/jobs/pipeline_monitor.py']
     environment:
       <<: *environment
       AIRFLOW_HEALTH_URL: http://airflow-api:8080/api/v2/monitor/health

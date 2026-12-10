@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "scripts/verification"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify_airflow import Airflow  # noqa: E402
 from verify_marketplace_airflow import DAG, wait  # noqa: E402

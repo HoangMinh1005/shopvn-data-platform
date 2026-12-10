@@ -40,7 +40,7 @@ with DAG(
         conn_id="spark_local",
         pool="spark_local",
         durable=False,
-        application="/workspace/scripts/inventory_spark.py",
+        application="/workspace/scripts/jobs/inventory_spark.py",
         driver_memory="1g",
         application_args=[
             "--snapshot-id",

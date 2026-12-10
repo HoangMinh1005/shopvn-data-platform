@@ -34,7 +34,7 @@ def stream(label):
     if len(jars.split(",")) != 4:
         raise RuntimeError("Fetch the exact four connector jars first")
     cmd = [*COMPOSE, "run", "--rm", "--no-deps", "stream", "--master", "local[2]", "--driver-memory", "1g",
-           "--jars", jars, "--conf", "spark.ui.enabled=false", "/workspace/scripts/simulated_stream_spark.py"]
+           "--jars", jars, "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/simulated_stream_spark.py"]
     with (RUNTIME / f"{label}.log").open("wb") as log:
         subprocess.run(cmd, cwd=ROOT, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=360)
 
@@ -47,7 +47,7 @@ def main():
     stream("restart-no-new-input")
     assert version("simulated_analytics.mart_simulated_orders_daily") == sim_snapshot
     assert stats() == current
-    synthetic = subprocess.check_output([sys.executable, "scripts/simulate_orders.py", "--seed", "20261127",
+    synthetic = subprocess.check_output([sys.executable, "scripts/simulation/simulate_orders.py", "--seed", "20261127",
                                          "--orders", "100", "--rate", "120", "--anchor", "2026-11-27T12:00:00+07:00", "--exercise"], cwd=ROOT)
     # Replay twice with byte-exact keys. The interactive shell may have added a BOM
     # to the original first key; a valid copy can fill that quarantined offset's event.

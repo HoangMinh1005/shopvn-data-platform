@@ -19,7 +19,7 @@ def verify(path):
         raise ValueError("Capture path must be a repo-relative path under runtime")
     command = ["docker", "compose", "--project-name", "shopvn-readiness", "--env-file", ".env",
                "-f", "infra/platform/spike/compose.yml", "run", "--rm", "--no-deps", "spark", "--master", "local[2]",
-               "--driver-memory", "1g", "--conf", "spark.ui.enabled=false", "/workspace/scripts/logistics_spark.py", runtime_path]
+               "--driver-memory", "1g", "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/logistics_spark.py", runtime_path]
     before = snapshot()
     replays = []
     for i in range(3):

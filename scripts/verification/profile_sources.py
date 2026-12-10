@@ -22,7 +22,7 @@ from psycopg.rows import dict_row
 
 from shopvn.common.environment import load_env
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 TABLES = (
     "customers", "products", "orders", "order_items", "vouchers", "inventory",
     "inventory_transactions", "returns", "product_reviews",

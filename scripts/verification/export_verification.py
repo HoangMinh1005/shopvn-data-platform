@@ -5,7 +5,7 @@ import json
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IMAGES = {
     "spark": "shopvn-readiness-spark:3.5.9-iceberg1.12.0",
     "minio": "shopvn-readiness-minio:9e49d5e7",

@@ -11,9 +11,9 @@ Môi trường demo riêng `shopvn-readiness`, chỉ dùng dữ liệu synthetic
 Từ root repository:
 
 ```powershell
-.venv/Scripts/python.exe scripts/fetch_spike_artifacts.py
+.venv/Scripts/python.exe scripts/bootstrap/fetch_spike_artifacts.py
 docker compose --project-name shopvn-readiness --env-file .env -f infra/platform/spike/compose.yml build minio spark
-.venv/Scripts/python.exe scripts/run_lakehouse_spike.py
+.venv/Scripts/python.exe scripts/verification/run_lakehouse_spike.py
 ```
 
 Linux dùng `.venv/bin/python`. Downloader lưu cache trong `runtime/spike-build/`, xác minh checksum mạnh nhất Maven Central công bố (Iceberg: SHA512; PG JDBC release này: SHA1, đồng thời ghi fingerprint SHA256). `.dockerignore` chỉ gửi artifacts được allowlist và Dockerfiles, không gửi `.env`, source CSV hoặc dữ liệu profiling cho Docker build. Có thể dùng --only theo filename để tải độc lập.

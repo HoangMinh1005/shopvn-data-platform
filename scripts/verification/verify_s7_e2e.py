@@ -10,7 +10,7 @@ from verify_airflow import Airflow, certified_snapshot
 
 from shopvn.clients.trino import trino_query
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VERIFY = ROOT / "runtime/s7"
 
 

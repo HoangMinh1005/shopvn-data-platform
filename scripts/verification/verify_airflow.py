@@ -13,7 +13,7 @@ from pathlib import Path
 
 from shopvn.clients.trino import trino_query
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DAG = "shopvn_direct_finance"
 
 

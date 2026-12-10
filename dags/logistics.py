@@ -23,7 +23,7 @@ with DAG(
     capture_task = PythonOperator(task_id="capture", python_callable=extract)
     publish = SparkSubmitOperator(
         task_id="validate_and_publish", conn_id="spark_local", pool="spark_local", durable=False,
-        driver_memory="1g", application="/workspace/scripts/logistics_spark.py",
+        driver_memory="1g", application="/workspace/scripts/jobs/logistics_spark.py",
         application_args=["{{ ti.xcom_pull(task_ids='capture') }}", "--publish",
                           "--failure-mode", "{{ 'force' if params.force_validation_failure else 'normal' }}"],
         conf={"spark.ui.enabled": "false"},

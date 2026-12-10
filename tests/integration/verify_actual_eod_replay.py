@@ -37,7 +37,7 @@ def main():
             "local[2]",
             "--driver-memory",
             "1g",
-            "/workspace/scripts/inventory_spark.py",
+            "/workspace/scripts/jobs/inventory_spark.py",
             "--snapshot-id",
             latest["snapshot_id"],
             "--mode",

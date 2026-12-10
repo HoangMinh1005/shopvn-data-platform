@@ -17,7 +17,7 @@ FIN07 là lịch settlement T+15, **không phải tiền thực nhận**. FIN10 
 Nguồn chỉ đọc. Host key phải được pin trước authentication, không dùng AutoAddPolicy cho connector. Khi container được phục hồi và key thay đổi, kiểm tra public key bằng kênh tin cậy trước khi xoay pin; không tự overwrite pin cũ.
 
 ```powershell
-.venv/Scripts/python.exe scripts/bootstrap_marketplace.py
+.venv/Scripts/python.exe scripts/bootstrap/bootstrap_marketplace.py
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml build airflow-api
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml up -d
 ```

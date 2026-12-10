@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 # These are review horizons, not permission to delete artifacts. Persistent metadata
 # can still reference candidate and landing snapshots long after a successful run.
 HORIZONS = {"orchestration/runs": 30, "marketplace/landing": 90, "direct/landing": 90,

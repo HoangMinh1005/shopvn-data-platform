@@ -81,7 +81,7 @@ def test_relative_runtime_is_resolved_against_project_root(monkeypatch, tmp_path
 
 
 def test_application_does_not_import_deployment_or_verification_scripts():
-    forbidden = {path.stem for path in (ROOT / "scripts").glob("*.py")}
+    forbidden = {path.stem for path in (ROOT / "scripts").rglob("*.py")}
     for path in (ROOT / "src/shopvn").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             modules = []

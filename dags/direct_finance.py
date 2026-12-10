@@ -67,7 +67,7 @@ with DAG(
         conn_id="spark_local",
         pool="spark_local",
         durable=False,
-        application="/workspace/scripts/direct_sales_spark.py",
+        application="/workspace/scripts/jobs/direct_sales_spark.py",
         driver_memory="1g",
         application_args=[
             "--snapshot-id",
@@ -87,7 +87,7 @@ with DAG(
         conn_id="spark_local",
         pool="spark_local",
         durable=False,
-        application="/workspace/scripts/publish_finance_spark.py",
+        application="/workspace/scripts/jobs/publish_finance_spark.py",
         driver_memory="1g",
         application_args=["--run-key", KEY],
         conf={"spark.ui.enabled": "false"},

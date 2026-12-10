@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 from shopvn.clients.trino import trino_query
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def read_json(path):

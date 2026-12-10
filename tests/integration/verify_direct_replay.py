@@ -62,7 +62,7 @@ def main():
                 "local[2]",
                 "--driver-memory",
                 "1g",
-                "/workspace/scripts/direct_sales_spark.py",
+                "/workspace/scripts/jobs/direct_sales_spark.py",
                 "--snapshot-id",
                 snapshot_id,
                 "--candidate-name",

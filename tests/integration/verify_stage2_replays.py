@@ -52,7 +52,7 @@ def main():
                     "local[2]",
                     "--driver-memory",
                     "1g",
-                    "/workspace/scripts/marketplace_spark.py",
+                    "/workspace/scripts/jobs/marketplace_spark.py",
                     "prepare",
                     "--capture-id",
                     capture_id,

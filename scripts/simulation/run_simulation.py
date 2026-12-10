@@ -17,7 +17,7 @@ from shopvn.simulation import (
     weekly_events,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ["docker", "compose", "--project-name", "shopvn-streaming", "--env-file", ".env",
            "-f", "infra/platform/streaming/compose.yml"]
 
@@ -27,7 +27,7 @@ def execute(profile, seed, anchor, total, *, consume_only=False):
     lock = json.loads((connectors / "checksums.json").read_text(encoding="utf-8"))
     files = sorted(connectors.glob("*.jar"))
     if len(files) != 4 or {p.name for p in files} != set(lock):
-        raise ValueError("Run scripts/fetch_stream_connectors.py to prepare the pinned JAR set")
+        raise ValueError("Run scripts/bootstrap/fetch_stream_connectors.py to prepare the pinned JAR set")
     for file in files:
         with file.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != lock[file.name]:
@@ -49,7 +49,7 @@ def execute(profile, seed, anchor, total, *, consume_only=False):
                            stdin=spool, cwd=ROOT, check=True, timeout=420)
         print(f"Sent {count:,} events to {TOPIC}; draining checkpoint", flush=True)
     subprocess.run([*COMPOSE, "run", "--rm", "--no-deps", "stream", "--master", "local[2]", "--driver-memory", "1g",
-                    "--jars", jars, "--conf", "spark.ui.enabled=false", "/workspace/scripts/simulated_stream_spark.py",
+                    "--jars", jars, "--conf", "spark.ui.enabled=false", "/workspace/scripts/jobs/simulated_stream_spark.py",
                     "--max-offsets", "30000", "--defer-analytics"], cwd=ROOT, check=True, timeout=720)
 
 

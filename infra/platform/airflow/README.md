@@ -16,7 +16,7 @@ Chạy tại root repository, sau khi source containers và core lakehouse đã 
 
 ```powershell
 docker compose --project-name shopvn-readiness --env-file .env -f infra/platform/spike/compose.yml up -d catalog minio trino
-.venv/Scripts/python.exe scripts/bootstrap_airflow.py
+.venv/Scripts/python.exe scripts/bootstrap/bootstrap_airflow.py
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml build airflow-api
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml up -d
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml ps -a
@@ -67,7 +67,7 @@ Dashboard tách ngày xử lý, ngày nghiệp vụ và source coverage; hiển 
 
 13 rules: 9 rules direct/inventory trước đó và 4 rules marketplace failed/incomplete/reconciliation/deadline. Grafana có 31 panels: core/direct, 6 inventory và 12 marketplace (coverage, business-date range, capture/publication clocks, rows/warnings, DQ/amount/deadline). Monitor có 9 service/component metrics: các health checks trước đó và SFTP TCP/SSH banner reachability, không thay host pin/authentication/checksum validation. Không giám sát host CPU/disk/cAdvisor ở bước này.
 
-S2 thêm DAG shopvn_marketplace_finance lúc 04:00 VN, manual date range/partner params, versioned file capture và pinned Trino candidate gate. Host tools cần package extra marketplace/Paramiko; image Airflow thêm Paramiko, Spark Python không import connector SFTP. Chạy scripts/bootstrap_marketplace.py để pin source public key local trước Compose; không tự overwrite pin khác. Xem [runbook S2](../../../docs/runbooks/stage2-marketplace-finance.md).
+S2 thêm DAG shopvn_marketplace_finance lúc 04:00 VN, manual date range/partner params, versioned file capture và pinned Trino candidate gate. Host tools cần package extra marketplace/Paramiko; image Airflow thêm Paramiko, Spark Python không import connector SFTP. Chạy scripts/bootstrap/bootstrap_marketplace.py để pin source public key local trước Compose; không tự overwrite pin khác. Xem [runbook S2](../../../docs/runbooks/stage2-marketplace-finance.md).
 
 Deadline 08:00 độc lập scheduler: sau 08:00 VN nếu chưa có scheduled success hoàn thành trước 08:00 hôm đó thì cảnh báo. Manual demo không thay thế scheduled success. `MONITOR_START_DATE` được bootstrap thành ngày mai để không phát cảnh báo hồi tố trước go-live. Hoàn thành trễ vẫn ghi nhận missed trong ngày. Cảnh báo chỉ hiển thị qua Prometheus/Grafana và audit; chưa có Alertmanager hay delivery ra ngoài.
 
@@ -75,7 +75,7 @@ Deadline 08:00 độc lập scheduler: sau 08:00 VN nếu chưa có scheduled su
 
 ```powershell
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml exec -T airflow-scheduler airflow dags list-import-errors -o json
-.venv/Scripts/python.exe scripts/verify_airflow.py --business-date 2026-06-30
+.venv/Scripts/python.exe scripts/verification/verify_airflow.py --business-date 2026-06-30
 .venv/Scripts/python.exe -m pytest -q
 ```
 

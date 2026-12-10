@@ -16,5 +16,7 @@ Code hiện hành theo [bản đồ cấu trúc](../../docs/architecture/code-st
 | orchestration | Airflow task adapters, operational audit và callbacks |
 | monitoring | Exporter Prometheus và service health |
 | quality | Data checks, exact Decimal reconciliation, acceptance references |
+| portal.py, portal_cache.py, portal_assets | HTTP đọc mart, cache RAM và giao diện tiếng Việt |
+| simulation.py, pipelines/simulated_stream.py | Kịch bản deterministic và consumer Kafka → Iceberg, chỉ dữ liệu synthetic |
 
-Không import từ scripts/. CLI wrappers ở scripts/ chỉ giữ tương thích lệnh cũ; application logic ở package này. S1 có observed-time SCD2/day-as-of và actual inventory current/EOD, không phải complete source event-time history. S2 có SFTP/marketplace ingestion, conformed lines và gated Finance publication. Kafka/simulator, API ingestion và Superset chưa triển khai. Không tạo package rỗng cho phần chưa có code.
+Không import từ [scripts](../../scripts/README.md). Wrapper chạy trên Spark và host chỉ điều phối tham số; application logic ở package này. SCD2 và inventory ghi nhận lịch sử quan sát, không tái tạo sự kiện trước go-live. Chi tiết phạm vi đã kiểm chứng nằm ở [verification](../../docs/verification/README.md).

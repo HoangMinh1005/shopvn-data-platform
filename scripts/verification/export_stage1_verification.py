@@ -13,7 +13,7 @@ from verify_airflow import Airflow
 from shopvn.clients.trino import trino_query
 from shopvn.contracts.direct import SCHEMAS
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():

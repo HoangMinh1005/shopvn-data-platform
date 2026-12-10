@@ -19,7 +19,7 @@ Không dựng Gold transaction/review marts trong chặng này; chúng thuộc c
 ## Bootstrap và current stock
 
 ```powershell
-python scripts/bootstrap_airflow.py
+python scripts/bootstrap/bootstrap_airflow.py
 docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml up -d
 ```
 
@@ -49,10 +49,10 @@ Rerun an toàn: clear task thất bại/downstream trong cùng run. Capture task
 python -m pytest -q
 docker compose --project-name shopvn-readiness --env-file .env -f infra/platform/spike/compose.yml run --rm --no-deps spark --master "local[2]" --driver-memory 1g /workspace/tests/integration/stage1_temporal_spark.py
 python tests/integration/verify_stage1_replays.py
-python scripts/verify_airflow.py --business-date 2026-06-30
+python scripts/verification/verify_airflow.py --business-date 2026-06-30
 Get-Content -Raw tests/integration/airflow_time_runtime.py | docker compose --project-name shopvn-ops --env-file .env -f infra/platform/airflow/compose.yml exec -T airflow-scheduler python -
 python tests/integration/verify_actual_eod_replay.py
-python scripts/export_stage1_verification.py
+python scripts/verification/export_stage1_verification.py
 ```
 
 Không chạy writer integration và full DAG đồng thời. Không replay snapshot Finance cũ sau khi inventory đã advance product watermark: lấy full snapshot mới rồi restate ngày nghiệp vụ cần báo cáo. Snapshot cũ vẫn giữ cho audit/read-only history; không xóa để chữa lỗi.

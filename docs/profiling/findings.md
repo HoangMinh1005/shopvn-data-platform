@@ -2,7 +2,7 @@
 
 Ngày kiểm tra: 2026-11-11. Kết nối read-only bằng shopvn_reader, không sửa nguồn. Sử dụng ba container có sẵn của người dùng (PostgreSQL/API từ image local shopvn-*:v1.1.0; SFTP từ image nguồn đang chạy). Kết quả phản ánh dataset được nạp trên máy này, không tự suy rộng sang mọi bản image.
 
-Chi tiết aggregate/schema được xuất bằng `scripts/profile_sources.py` tại [observed-profile.json](observed-profile.json). Report không chứa bản ghi customer, địa chỉ người nhận, review text hay credential. API chỉ kiểm tra mẫu phân tầng 50 order, không phải đối soát toàn bộ 211806 order.
+Chi tiết aggregate/schema được xuất bằng `scripts/verification/profile_sources.py` tại [observed-profile.json](observed-profile.json). Report không chứa bản ghi customer, địa chỉ người nhận, review text hay credential. API chỉ kiểm tra mẫu phân tầng 50 order, không phải đối soát toàn bộ 211806 order.
 
 ## PostgreSQL
 

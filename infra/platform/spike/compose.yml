@@ -64,7 +64,7 @@ services:
       - ../../../tests:/workspace/tests:ro
       - ../../../runtime:/workspace/runtime
     entrypoint: [/opt/spark/bin/spark-submit]
-    command: [--master, 'local[2]', --driver-memory, 1g, /workspace/scripts/spike_spark.py]
+    command: [--master, 'local[2]', --driver-memory, 1g, /workspace/scripts/jobs/spike_spark.py]
     depends_on:
       catalog:
         condition: service_healthy

@@ -3,13 +3,13 @@ name: S7 isolated core deployment
 on:
   workflow_dispatch:
   push:
-    branches: [feat/s7-mvp-platform]
+    branches: [main, feat/s7-mvp-platform]
     paths:
       - '.github/workflows/s7-isolated-acceptance.yml'
       - 'infra/platform/spike/**'
-      - 'scripts/s7_isolated_drill.py'
-      - 'scripts/s7_load_spark.py'
-      - 'scripts/spike_spark.py'
+      - 'scripts/verification/s7_isolated_drill.py'
+      - 'scripts/jobs/s7_load_spark.py'
+      - 'scripts/jobs/spike_spark.py'
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
       - name: Install package
         run: python -m pip install --no-deps -e .
       - name: Deploy core, replay and restore synthetic Iceberg fixture
-        run: python scripts/s7_isolated_drill.py --build --load --restore --stamp "ci$(printf '%x%02x' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")"
+        run: python scripts/verification/s7_isolated_drill.py --build --load --restore --stamp "ci$(printf '%x%02x' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT")"
       - name: Publish synthetic test evidence
         if: always()
         uses: actions/upload-artifact@v4
