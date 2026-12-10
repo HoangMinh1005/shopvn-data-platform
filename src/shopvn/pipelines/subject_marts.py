@@ -14,6 +14,7 @@ INPUTS = {
     "sales_release": "analytics.mart_commerce_finance_daily", "stock_input": "analytics.current_stock",
     "vouchers_input": "silver.direct_vouchers", "reviews_input": "silver.direct_product_reviews",
     "movements_input": "silver.direct_inventory_transactions",
+    "eod_input": "gold.fact_inventory_daily_snapshot",
 }
 
 MARTS = {
@@ -55,6 +56,8 @@ MARTS = {
     "mart_product_sales_daily": """WITH by_product AS (
           SELECT f.business_date, f.channel, p.product_id,
           sum(f.quantity) units_sold, sum(f.net_merchandise_before_refund) merchandise_amount,
+          count_if(p.cost_price>f.unit_sale_price) below_cost_lines,
+          sum(CASE WHEN p.cost_price>f.unit_sale_price THEN f.quantity ELSE 0 END) below_cost_units,
           sum(CASE WHEN f.source_system='postgres/shopvn' THEN f.item_discount_amount END) item_discount_amount,
           sum(CASE WHEN p.cost_price IS NOT NULL THEN
               CASE WHEN f.source_system='postgres/shopvn' THEN f.net_merchandise_before_refund
@@ -67,6 +70,7 @@ MARTS = {
           CASE WHEN r.units_sold IS NOT NULL THEN coalesce(b.units_sold,0) END units_sold,
           CASE WHEN r.units_sold IS NOT NULL THEN coalesce(b.merchandise_amount,0) END merchandise_amount,
           b.item_discount_amount,b.margin_proxy,b.eligible_lines,b.cost_observed_lines,b.fallback_lines,
+          b.below_cost_lines,b.below_cost_units,
           'cost_as_observed_before_refund_not_net_profit' margin_basis
           FROM sales_release r CROSS JOIN products_input p
           LEFT JOIN by_product b ON b.business_date=r.business_date AND b.channel=r.channel AND b.product_id=p.product_id
@@ -75,6 +79,18 @@ MARTS = {
           count(*) review_count, sum(rating) rating_sum, sum(rating)/count(*) avg_rating,
           'direct_only_source_date' rating_basis
           FROM reviews_input WHERE rating BETWEEN 1 AND 5 GROUP BY cast(created_at as date),product_id""",
+    "mart_rating_category_channel_daily": """SELECT to_date(from_utc_timestamp(r.created_at,'Asia/Ho_Chi_Minh')) business_date,
+          coalesce(o.channel,'unknown') channel, coalesce(p.category,'unknown') category,
+          count(*) review_count,sum(r.rating) rating_sum,sum(r.rating)/count(*) avg_rating,
+          'direct_only_category_as_last_observed' coverage_status
+          FROM reviews_input r LEFT JOIN orders_input o ON o.source_order_id=r.order_id
+            AND o.data_origin='source' AND o.source_system='postgres/shopvn'
+          LEFT JOIN products_input p ON p.product_id=r.product_id AND p.is_current
+          WHERE r.rating BETWEEN 1 AND 5 GROUP BY 1,2,3""",
+    "mart_loyalty_observed_history": """SELECT to_date(from_utc_timestamp(valid_from,'Asia/Ho_Chi_Minh')) business_date,
+          customer_ref,loyalty_tier,valid_from,valid_to,is_current,last_observed_at observation_time,
+          'observed_versions_not_pre_go_live' coverage_status
+          FROM customers_input WHERE customer_key<>0 AND customer_ref IS NOT NULL""",
     "mart_inventory_availability": """WITH observations AS (
           SELECT to_date(from_utc_timestamp(observed_at,'Asia/Ho_Chi_Minh')) business_date, product_id,
                  sum(stock_qty) stock_qty,max(observed_at) stock_observed_at
@@ -114,6 +130,26 @@ MARTS = {
           CASE WHEN verified_days=day(last_day(business_date)) THEN 'verified_calendar_month' ELSE 'partial_month_no_rank' END coverage_status,
           'currently_active_or_observed_sales_not_historical_assortment' assortment_basis
           FROM ranks""",
+    "mart_inventory_eod_daily": """SELECT snapshot_date business_date,product_id,warehouse_id,stock_qty,
+          observed_at observation_time,capture_lag_seconds,policy_version,'observed_eod_cutoff_window' coverage_status
+          FROM eod_input WHERE data_origin='source' AND snapshot_method='observed_eod_cutoff_window'
+          AND capture_lag_seconds>=0 AND capture_lag_seconds<60""",
+    "mart_source_anomalies_daily": """WITH anomalies AS (
+          SELECT o.order_date business_date,o.channel,
+            count_if(o.customer_shipping_fee=0 AND coalesce(lower(v.type),'') NOT IN ('freeship','free_shipping','free ship'))
+            zero_shipping_without_freeship,count_if(o.has_excess_discount) excess_discount
+          FROM orders_input o LEFT JOIN vouchers_input v USING(voucher_code)
+          WHERE o.data_origin='source' AND o.source_system='postgres/shopvn' GROUP BY 1,2),
+          zero_lines AS (SELECT o.order_date business_date,o.channel,count(*) zero_quantity_lines FROM sales_input l
+          JOIN orders_input o ON l.source_order_id=o.source_order_id
+          WHERE l.source_system='postgres/shopvn' AND l.data_origin='source'
+            AND o.source_system='postgres/shopvn' AND o.data_origin='source' AND l.quantity=0 GROUP BY 1,2)
+          SELECT a.*,coalesce(l.zero_quantity_lines,0) zero_quantity_lines
+          FROM anomalies a LEFT JOIN zero_lines l USING(business_date,channel)""",
+    "mart_catalog_price_watch": """SELECT to_date(from_utc_timestamp(last_observed_at,'Asia/Ho_Chi_Minh')) business_date,
+          product_id,product_name,category,base_price,cost_price,last_observed_at observation_time,
+          cost_price>base_price is_loss_making_catalog, 'catalog_price_not_actual_selling_margin' coverage_status
+          FROM products_input WHERE is_current AND product_key<>0 AND product_id IS NOT NULL""",
 }
 
 KEYS = {
@@ -123,7 +159,12 @@ KEYS = {
     "mart_direct_discount_daily": "business_date,channel",
     "mart_product_sales_daily": "business_date,channel,product_id",
     "mart_product_rating_daily": "business_date,product_id", "mart_inventory_availability": "business_date,product_id",
+    "mart_rating_category_channel_daily": "business_date,channel,category",
+    "mart_loyalty_observed_history": "customer_ref,valid_from",
     "mart_product_rank_monthly": "business_date,channel,product_id",
+    "mart_inventory_eod_daily": "business_date,product_id,warehouse_id",
+    "mart_source_anomalies_daily": "business_date,channel",
+    "mart_catalog_price_watch": "business_date,product_id",
 }
 
 
@@ -145,6 +186,9 @@ def validate_inputs(spark):
         """SELECT product_key FROM eligible_lines WHERE product_key IS NULL OR
              product_key NOT IN (SELECT product_key FROM products_input)""",
         """SELECT voucher_code FROM vouchers_input GROUP BY voucher_code HAVING count(*)>1""",
+        """SELECT product_id FROM products_input WHERE is_current GROUP BY product_id HAVING count(*)>1""",
+        """SELECT source_order_id FROM orders_input WHERE data_origin='source' AND source_system='postgres/shopvn'
+             GROUP BY source_order_id HAVING count(*)>1""",
     ):
         if spark.sql(statement).limit(1).count():
             raise ValueError("Subject marts input reconciliation failed")
@@ -155,8 +199,15 @@ def run(spark, target, *, publish=False, force_failure=False):
 
     lock = acquire_writer_lock(spark)
     try:
-        refs = {name: snapshot(spark, f"shopvn.{table}") for name, table in INPUTS.items()}
+        refs = {}
         for name, table in INPUTS.items():
+            if name == "eod_input" and not spark.catalog.tableExists(f"shopvn.{table}"):
+                spark.createDataFrame([], """snapshot_date date, product_id string, warehouse_id string, stock_qty long,
+                    observed_at timestamp, capture_lag_seconds double, policy_version string,
+                    data_origin string, snapshot_method string""").createOrReplaceTempView(name)
+                refs[name] = None
+                continue
+            refs[name] = snapshot(spark, f"shopvn.{table}")
             spark.read.option("snapshot-id", str(refs[name])).table(f"shopvn.{table}").createOrReplaceTempView(name)
         spark.sql("""SELECT o.*,c.customer_ref,c.loyalty_tier FROM orders_input o
                    JOIN customers_input c USING(customer_key)
@@ -189,6 +240,8 @@ def run(spark, target, *, publish=False, force_failure=False):
         if publish:
             for name, frame in frames.items():
                 as_of = (f.col("stock_observed_at") if name == "mart_inventory_availability" else
+                         f.col("observation_time") if name in {"mart_inventory_eod_daily", "mart_catalog_price_watch",
+                                                               "mart_loyalty_observed_history"} else
                          f.lit(source_as_of["marketplace"] if name in {"mart_product_sales_daily", "mart_product_rank_monthly"}
                                else source_as_of["direct"]))
                 output = (frame.withColumn("data_origin", f.lit("source"))
