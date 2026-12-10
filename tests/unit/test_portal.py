@@ -8,7 +8,7 @@ from shopvn.portal import dataset
 
 @pytest.mark.parametrize("params", [
     {"start": ["2026-06-30'"], "end": ["2026-06-30"]}, {"channel": ["unlisted"]},
-    {"page": ["1", "2"]}, {"sql": ["SELECT *"]}, {"page": ["0"]},
+    {"page": ["1", "2"]}, {"sql": ["SELECT *"]}, {"page": ["0"]}, {"carrier": ["ghn"]},
     {"start": ["2026-07-01"], "end": ["2026-06-30"]}, {"start": ["2026-06-01"]},
 ])
 def test_portal_rejects_invalid_filters_before_query(params):
@@ -48,3 +48,16 @@ def test_sla_boundary_and_no_scheduled_success():
     assert deadline_status(deadline, go_live, before) == "met"
     assert deadline_status(deadline, go_live, deadline) == "missed"
     assert deadline_status(before, go_live, deadline) == "pending"
+
+
+def test_logistics_carrier_limits_dataset_and_summary():
+    statements = []
+
+    def execute(sql):
+        statements.append(sql)
+        return [[None] * 10] if "sum(orders)" in sql else []
+
+    result = dataset("logistics", {"start": ["2026-06-07"], "end": ["2026-06-07"],
+                                    "carrier": ["ghn"], "channel": ["direct_web"]}, execute)
+    assert result["carrier"] == "ghn"
+    assert len(statements) == 2 and all("carrier='ghn'" in sql and "channel='web'" in sql for sql in statements)

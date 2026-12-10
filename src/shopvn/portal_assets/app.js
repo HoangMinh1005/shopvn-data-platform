@@ -8,7 +8,7 @@ const el = (tag, text) => {
 const groups = {
   finance: ["Tài chính", ["finance", "settlement", "discounts"]],
   logistics: ["Giao vận", ["logistics"]],
-  customers: ["Khách hàng", ["customers", "campaigns", "cohorts", "loyalty", "loyalty-history"]],
+  customers: ["Khách hàng", ["customers", "spend-daily", "spend-monthly", "campaigns", "cohorts", "loyalty", "loyalty-history"]],
   products: ["Sản phẩm", ["products", "product-sales", "ratings", "quality", "price-watch"]],
   inventory: ["Tồn kho", ["inventory", "eod"]],
   simulated: ["Mô phỏng", ["simulated"]],
@@ -20,6 +20,8 @@ const pages = {
   discounts: ["Giảm giá direct", "Giảm giá trên đơn direct", "Đếm tiền giảm giá trên đơn một lần. Giảm giá trên từng dòng hàng nằm trong báo cáo So sánh kênh; không cộng hai loại như cùng một nguồn chi phí."],
   logistics: ["Hiệu suất giao hàng", "Hiệu suất giao hàng", "Tỷ lệ giao thành công chỉ tính trên shipment đã kết thúc. Không tìm thấy shipment không phải giao thất bại."],
   customers: ["Top chi tiêu", "Chi tiêu khách hàng", "Xếp hạng theo tháng của khách direct. Số chi tiêu là proxy vì refund không tách từng thành phần."],
+  "spend-daily": ["Trung bình ngày", "Chi tiêu trung bình theo ngày", "Tiền hàng sau hoàn theo ước tính chia cho số khách distinct có đơn direct đủ điều kiện trong ngày."],
+  "spend-monthly": ["Trung bình tháng", "Chi tiêu trung bình theo tháng", "Tiền hàng sau hoàn theo ước tính chia cho số khách distinct trong tháng; không lấy trung bình của các ngày. Mốc lọc là ngày đầu tháng."],
   campaigns: ["Chiến dịch", "Hiệu quả gắn với voucher", "Đơn gắn với voucher và phần giảm giá quan sát. Không diễn giải thành ROI hoặc doanh thu tăng thêm do chiến dịch."],
   cohorts: ["Vòng đời", "Vòng đời khách hàng", "Mua lại 30 ngày và không hoạt động 90 ngày chỉ có kết quả khi đủ thời gian quan sát."],
   loyalty: ["Hạng thành viên", "Chi tiêu theo hạng thành viên", "Hạng dựa trên dữ liệu đã quan sát; phiên bản dùng làm mốc ban đầu không phải lịch sử được khôi phục."],
@@ -40,6 +42,7 @@ const columns = {business_date:"Ngày nghiệp vụ",order_date:"Ngày đặt đ
 const labels = {direct_web:"Web",direct_app:"Ứng dụng",lazada:"Lazada",shopee:"Shopee",tiktok:"TikTok",verified:"Đã xác minh",verified_snapshot:"Snapshot đã đối soát",partial_month_no_rank:"Tháng thiếu phạm vi",not_found:"Không tìm thấy",success:"Thành công",failed:"Thất bại",running:"Đang chạy",sales_window_incomplete:"Thiếu ngày bán hàng",missing_opening_stock_and_receipts:"Thiếu tồn đầu kỳ và nhập hàng"};
 Object.assign(columns,{category:"Danh mục",below_cost_lines:"Dòng bán dưới giá vốn",below_cost_units:"Đơn vị bán dưới giá vốn",cost_observed_lines:"Dòng có giá vốn",valid_from:"Bắt đầu quan sát",valid_to:"Kết thúc hiệu lực",is_current:"Phiên bản hiện hành",loyalty_tier:"Hạng thành viên",capture_lag_seconds:"Trễ cutoff (giây)",policy_version:"Chính sách"});
 Object.assign(columns,{header_discount_amount:"Giảm giá trên đơn · VND",item_discount_amount:"Giảm giá dòng direct · VND",implied_partner_deduction:"Khoản khấu trừ suy ra · VND",aov_merchandise:"Giá trị hàng/đơn · VND"});
+Object.assign(columns,{avg_spend_proxy:"Chi tiêu proxy/khách · VND",customers:"Số khách",net_customer_amount:"Net khách trả · VND"});
 Object.assign(labels,{web:"Web",app:"Ứng dụng",missing:"Thiếu file",checksum_mismatch:"Sai checksum",unknown:"Không xác định"});
 const num = new Intl.NumberFormat("vi-VN", {maximumFractionDigits:2});
 function fmt(value) {
@@ -74,11 +77,13 @@ function navigate(id) {
   $("origin").classList.toggle("simulated", view === "simulated");
   $("filters").hidden = view === "ops";
   $("channel-field").hidden = !byChannel.has(view);
+  $("carrier-field").hidden = view !== "logistics";
   for (const option of $("channel").options) {
     option.hidden = directOnly.has(view) && !["all","direct_web","direct_app"].includes(option.value);
   }
   $("end").disabled = view === "inventory";
   $("channel").value = "all";
+  $("carrier").value = "all";
   load();
 }
 function card(label, value) {
@@ -128,6 +133,7 @@ function show(payload) {
   $("start").value = payload.start;
   $("end").value = payload.end;
   $("channel").value = payload.channel;
+  $("carrier").value = payload.carrier;
   let metrics = payload.summary;
   if (view === "logistics" && metrics.length) {
     const values = metrics.map(x=>x[1]);
@@ -176,11 +182,11 @@ async function load(params={}) {
 }
 $("filters").addEventListener("submit",event=>{
   event.preventDefault();
-  load({start:$("start").value,end:view==="inventory"?$("start").value:$("end").value,channel:byChannel.has(view)?$("channel").value:"all"});
+  load({start:$("start").value,end:view==="inventory"?$("start").value:$("end").value,channel:byChannel.has(view)?$("channel").value:"all",carrier:view==="logistics"?$("carrier").value:"all"});
 });
 $("reset").addEventListener("click",()=>load());
 for (const [id,step] of [["prev",-1],["next",1]]) $(id).addEventListener("click",()=>{
-  if(current)load({start:current.start,end:current.end,channel:current.channel,page:current.page+step});
+  if(current)load({start:current.start,end:current.end,channel:current.channel,carrier:current.carrier,page:current.page+step});
 });
 $("download").addEventListener("click",()=>{
   if(!current?.rows.length)return;

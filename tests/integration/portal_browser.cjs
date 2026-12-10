@@ -41,7 +41,15 @@ async function main() {
     await select("settlement");
     await select("discounts");
     await select("logistics");
+    await page.locator("#carrier").selectOption("ghn");
+    const carrier = page.waitForResponse(r=>r.url().includes("carrier=ghn"));
+    await page.getByRole("button",{name:"Áp dụng",exact:true}).click();
+    const filteredCarrier = await (await carrier).json();
+    assert.ok(filteredCarrier.rows.length && filteredCarrier.rows.every(r=>r[1]==="ghn"));
+    await page.locator("#detail").waitFor({state:"visible"});
     await select("customers");
+    await select("spend-daily");
+    await select("spend-monthly");
     await select("campaigns");
     await select("cohorts");
     await select("loyalty");

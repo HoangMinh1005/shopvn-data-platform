@@ -49,12 +49,12 @@ Marts S7 đọc snapshot input đã pin và đối soát trước bước publis
 
 **SLA 08:00: chưa đạt trên stack đang chạy.** Nguồn giao dịch lịch sử dừng ở 30/06, trong khi ngày nghiệm thu là 10/12. Prometheus báo quá hạn direct, marketplace và Logistics. Lượt manual không được tính là scheduled success. Thử tải ×3 kiểm chứng storage/compute core, không đo lag Kafka và không chứng minh tổng thời gian all-sources D−1; recovery thử nghiệm đã qua riêng với lỗi DQ Finance. Số ngày hoặc kết quả SLA không được nội suy.
 
-Workflow CI repository đã [pass trên GitHub](https://github.com/HoangMinh1005/shopvn-data-platform/actions/runs/48560573766). Workflow S7 bổ sung dựng core từ checkout tách biệt, xác minh checksum build artifact, replay/restore/tải ×3. Chứng cứ chạy local dùng images đã build với volumes mới; xem [lượt CI isolated core](https://github.com/HoangMinh1005/shopvn-data-platform/actions/runs/48560157311) để đối chiếu kết quả rebuild trên GitHub. Backup toàn bộ Airflow/ops, Superset, Kafka checkpoints và secrets chưa được nghiệm thu. Retention chạy chế độ review (0 mục, 0 xóa), chưa tự động expire hoặc xóa snapshot.
+Workflow CI repository đã [pass trên GitHub](https://github.com/HoangMinh1005/shopvn-data-platform/actions/runs/48560573766). [Workflow isolated core cũng pass trên GitHub](https://github.com/HoangMinh1005/shopvn-data-platform/actions/runs/48560157311): rebuild từ checkout tách biệt, xác minh checksum build artifact, replay, tải ×3 và restore fixture. Backup toàn bộ Airflow/ops, Superset, Kafka checkpoints và secrets chưa được nghiệm thu. Retention chạy chế độ review (0 mục, 0 xóa), chưa tự động expire hoặc xóa snapshot.
 
 | Cổng S7 | Kết quả bàn giao |
 |---|---|
-| 01 · Dựng lại | Pass phạm vi core từ Compose và image đã build; chưa chứng minh bootstrap toàn bộ platform sạch và rollback dữ liệu nhiều bảng. |
-| 02 · CI | Repository checks pass; có workflow rebuild/deploy core cô lập, không tự deploy nguồn hoặc production. |
+| 01 · Dựng lại | Core từ Compose/volumes mới pass local; rebuild từ checkout pass trên GitHub. Chưa chứng minh bootstrap toàn bộ platform sạch và rollback dữ liệu nhiều bảng. |
+| 02 · CI | Repository checks và workflow rebuild/deploy core cô lập đều pass; không tự deploy nguồn hoặc production. |
 | 03 · Tích hợp/DQ/replay | Pass ba nguồn ở phạm vi ngày đã nêu và DQ Finance; replay/schema evolution core pass. Backfill đủ tháng Logistics còn mở. |
 | 04 · Tải và SLA | Pass core ×3 và recovery Finance trong 2 giờ; SLA D−1 và thử tải ×3 cả ba nguồn còn mở. |
 | 05 · Khôi phục | Pass catalog/MinIO với fixture; restore toàn platform còn mở. |
@@ -64,9 +64,9 @@ Workflow CI repository đã [pass trên GitHub](https://github.com/HoangMinh1005
 
 ## 4. Giao diện và tiêu chí sử dụng
 
-Portal dùng bảy nhóm điều hướng: Tài chính, Giao vận, Khách hàng, Sản phẩm, Tồn kho, Mô phỏng và Vận hành. Mỗi trang có phạm vi ngày riêng; nơi thích hợp có lọc kênh, đặt lại về kỳ có dữ liệu, phân trang và CSV cho trang hiện tại. Tổng tiền trực tiếp/net marketplace được tách; biểu đồ dùng tiền hàng có cơ sở đối chiếu và hiện số ngày có dữ liệu. Màn hình tồn hiện tại chỉ nhận một ngày quan sát. EOD hiện giờ quan sát, độ trễ và phiên bản chính sách. Trạng thái rỗng và gián đoạn Trino được phân biệt.
+Portal dùng bảy nhóm điều hướng: Tài chính, Giao vận, Khách hàng, Sản phẩm, Tồn kho, Mô phỏng và Vận hành. Mỗi trang có phạm vi ngày riêng; nơi thích hợp có lọc kênh, đặt lại về kỳ có dữ liệu, phân trang và CSV cho trang hiện tại. Giao vận lọc được GHN/GHTK, với tổng và tỷ lệ tính trong cùng phạm vi. Chi tiêu bình quân theo ngày hoặc tháng dùng khách distinct trong từng kỳ. Tổng tiền trực tiếp/net marketplace được tách; biểu đồ dùng tiền hàng có cơ sở đối chiếu và hiện số ngày có dữ liệu. Màn hình tồn hiện tại chỉ nhận một ngày quan sát. EOD hiện giờ quan sát, độ trễ và phiên bản chính sách. Trạng thái rỗng và gián đoạn Trino được phân biệt.
 
-Edge headless kiểm tra truy vấn thật qua các tab, lọc Web 30/06, tải CSV, phân trang, màn hình rỗng và lỗi 503 giả lập. QA trực quan desktop 1440 px, mobile 390 px: bố cục không tràn ngang toàn trang; bảng dài có vùng cuộn riêng. Số tiền lớn giữ chính xác và bỏ phần thập phân toàn số 0 khỏi hiển thị, không sửa giá trị export. Không ghi nhận lỗi JavaScript chưa được xử lý trong lượt test. Đã kiểm tra 143 tests, lint và wheel có tài nguyên portal. Chưa đánh giá WCAG toàn diện, đa trình duyệt hoặc năng lực nhiều phiên đồng thời; không đồng nghĩa không có lỗi tiềm ẩn.
+Edge headless kiểm tra truy vấn thật qua các tab, lọc Web 30/06 và Logistics GHN, tải CSV, phân trang, màn hình rỗng và lỗi 503 giả lập. QA trực quan desktop 1440 px, mobile 390 px: bố cục không tràn ngang toàn trang; bảng dài có vùng cuộn riêng. Số tiền lớn giữ chính xác và bỏ phần thập phân toàn số 0 khỏi hiển thị, không sửa giá trị export. Không ghi nhận lỗi JavaScript chưa được xử lý trong lượt test. Đã kiểm tra 145 tests, lint và wheel có tài nguyên portal. Chưa đánh giá WCAG toàn diện, đa trình duyệt hoặc năng lực nhiều phiên đồng thời; không đồng nghĩa không có lỗi tiềm ẩn.
 
 Portal chỉ phục vụ loopback với danh sách truy vấn cố định, bộ lọc kiểm tra kiểu và Trino reader allowlist. Không đưa ra Internet bằng port forward. Nếu triển khai cho nhiều người dùng, cần xác thực, phân quyền theo vai trò, TLS, secret storage và kiểm thử bảo mật độc lập. Các thao tác chạy/retry DAG vẫn qua Airflow, không biến portal analytics thành giao diện ghi nguồn.
 

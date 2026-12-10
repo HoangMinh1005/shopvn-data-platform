@@ -1,13 +1,14 @@
 {
   "date_vn": "2026-12-10",
   "status": "local_scoped_acceptance_not_full_sla",
-  "unit_tests_passed": 143,
+  "unit_tests_passed": 145,
+  "github_actions": {"repository_checks": 48560573766, "isolated_core": 48560157311, "isolated_core_status": "success"},
   "prometheus_rules_valid": 15,
   "portal": {
     "browser": "Edge Chromium headless",
     "viewports": [[1440, 1000], [390, 844]],
     "uncaught_javascript_errors": 0,
-    "checked": ["all portal tabs on live data", "date and channel", "csv", "pagination", "empty", "503"]
+    "checked": ["all portal tabs on live data", "date, channel and carrier", "csv", "pagination", "empty", "503"]
   },
   "source_runs": {
     "failed_direct": {"id": "manual__s7_20261210T132345510896", "seconds": 233.61, "published_snapshot_unchanged": true},

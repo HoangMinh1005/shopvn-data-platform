@@ -14,6 +14,7 @@ from shopvn.clients.trino import trino_query
 
 ASSETS = Path(__file__).resolve().parent / "portal_assets"
 CHANNELS = ("direct_web", "direct_app", "lazada", "shopee", "tiktok")
+CARRIERS = ("ghn", "ghtk", "unknown")
 AN = "lakehouse.analytics."
 COVERAGE = "array_join(array_sort(array_agg(DISTINCT coverage_status)), ', ')"
 # Each view declares its date and channel columns; the UI cannot supply identifiers.
@@ -31,8 +32,14 @@ VIEWS = {
                   "order_date,carrier,province,fetch_status,shipment_status,failure_reason,orders,delivered,terminal,failed,returned,late_n,eta_n,redelivery_n,attempt_n,duration_seconds,duration_n,coverage_status,data_as_of,published_at",
                   "order_date DESC,orders DESC,carrier,province,shipment_status,failure_reason,channel", "source"),
     "customers": ("mart_customer_spend_monthly", "business_date", None, "TRUE",
-                  "business_date,spend_rank,customer_ref,eligible_orders,spend_proxy,data_as_of,published_at",
+                  "business_date,spend_rank,customer_ref,eligible_orders,spend_proxy,net_customer_amount,data_as_of,published_at",
                   "business_date DESC,spend_rank,customer_ref", "source"),
+    "spend-daily": ("mart_customer_spend_daily", "business_date", None, "TRUE",
+                    "business_date,count(DISTINCT customer_ref) customers,sum(eligible_orders) eligible_orders,sum(spend_proxy)/nullif(count(DISTINCT customer_ref),0) avg_spend_proxy,max(data_as_of) data_as_of,max(published_at) published_at",
+                    "business_date DESC", "source"),
+    "spend-monthly": ("mart_customer_spend_monthly", "business_date", None, "TRUE",
+                      "business_date,count(DISTINCT customer_ref) customers,sum(eligible_orders) eligible_orders,sum(spend_proxy)/nullif(count(DISTINCT customer_ref),0) avg_spend_proxy,max(data_as_of) data_as_of,max(published_at) published_at",
+                      "business_date DESC", "source"),
     "campaigns": ("mart_campaign_daily", "business_date", "channel", "TRUE",
                   "business_date,channel,campaign_id,voucher_code,eligible_orders,eligible_customers,merchandise_amount,header_discount_amount,data_as_of,published_at",
                   "business_date DESC,eligible_orders DESC,campaign_id,voucher_code,channel", "source"),
@@ -112,7 +119,7 @@ def day(value):
 def dataset(name, params, execute=query):
     if name not in VIEWS:
         raise ValueError("Trang dữ liệu không hợp lệ.")
-    if set(params) - {"start", "end", "channel", "page"}:
+    if set(params) - {"start", "end", "channel", "carrier", "page"}:
         raise ValueError("Bộ lọc không được hỗ trợ.")
     table, clock, group, guard, columns, order, origin = VIEWS[name]
     table = table if table.startswith("lakehouse.") else AN + table
@@ -121,6 +128,9 @@ def dataset(name, params, execute=query):
         raise ValueError("Kênh bán không hợp lệ.")
     if group is None and channel != "all":
         raise ValueError("Trang này không hỗ trợ lọc kênh.")
+    carrier = one(params, "carrier", "all")
+    if carrier not in ("all", *CARRIERS) or (name != "logistics" and carrier != "all"):
+        raise ValueError("Đơn vị vận chuyển không hợp lệ cho báo cáo này.")
     page = int(one(params, "page", "1"))
     if not 1 <= page <= 2000:
         raise ValueError("Trang ngoài giới hạn.")
@@ -144,11 +154,17 @@ def dataset(name, params, execute=query):
     if channel != "all":
         value = channel.removeprefix("direct_") if name in {"logistics", "campaigns", "quality", "ratings", "discounts"} else channel
         where += f" AND {group}='{value}'"
+    if carrier != "all":
+        where += f" AND carrier='{carrier}'"
     group_by = {"cohorts": "GROUP BY business_date",
+                "spend-daily": "GROUP BY business_date",
+                "spend-monthly": "GROUP BY business_date",
                 "loyalty": "GROUP BY business_date,loyalty_tier,customer_dimension_match_basis"}.get(name, "")
     heading = {
         "cohorts": "business_date,customers,repeat_denominator,repeat_count,inactive_denominator,inactive_count,observed_through,data_as_of,published_at",
         "loyalty": "business_date,loyalty_tier,customer_dimension_match_basis,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
+        "spend-daily": "business_date,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
+        "spend-monthly": "business_date,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
     }.get(name, columns)
     rows = execute(f"SELECT {columns} FROM {table} WHERE {where} {group_by} ORDER BY {order} OFFSET {(page-1)*25} LIMIT 26")
     values = execute(f"SELECT {SUMMARY[name]} FROM {table} WHERE {where}")[0] if name in SUMMARY else []
@@ -156,7 +172,7 @@ def dataset(name, params, execute=query):
     if name == "finance":
         # Compare merchandise only. Direct net and marketplace net are different measures.
         chart = execute(f"SELECT channel,sum(comparable_merchandise),count(comparable_merchandise),count(*) FROM {table} WHERE {where} GROUP BY channel ORDER BY channel")
-    return dict(view=name, origin=origin, start=str(start), end=str(end), channel=channel,
+    return dict(view=name, origin=origin, start=str(start), end=str(end), channel=channel, carrier=carrier,
                 channel_filter=group is not None, page=page, columns=heading.split(","), rows=rows[:25],
                 has_next=len(rows) > 25, summary=list(zip(LABELS.get(name, ()), values, strict=True)), chart=chart)
 
