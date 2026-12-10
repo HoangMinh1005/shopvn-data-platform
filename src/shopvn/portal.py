@@ -1,22 +1,29 @@
 """Loopback-only read-only analytics portal. SQL is allowlisted; no arbitrary query endpoint."""
 
 import json
+import logging
 import os
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Thread
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
 from shopvn.clients.trino import trino_query
+from shopvn.config import ProjectPaths
+from shopvn.portal_cache import PortalCache
 
 ASSETS = Path(__file__).resolve().parent / "portal_assets"
 CHANNELS = ("direct_web", "direct_app", "lazada", "shopee", "tiktok")
 CARRIERS = ("ghn", "ghtk", "unknown")
 AN = "lakehouse.analytics."
 COVERAGE = "array_join(array_sort(array_agg(DISTINCT coverage_status)), ', ')"
+PARTIAL = ("missing", "checksum_missing", "checksum_mismatch", "retained_unverified",
+           "partial_month_no_rank", "not_found_present")
 # Each view declares its date and channel columns; the UI cannot supply identifiers.
 VIEWS = {
     "finance": ("mart_commerce_finance_daily", "business_date", "channel", "report_type='sales'",
@@ -96,11 +103,34 @@ LABELS = {
     "simulated": ("Đơn mô phỏng hoàn tất", "Sản lượng mô phỏng", "Tiền hàng mô phỏng"),
 }
 GATE = BoundedSemaphore(4)
+WARM_GATE = BoundedSemaphore(2)
+PARTS = ThreadPoolExecutor(max_workers=6, thread_name_prefix="portal-query")
+REVALIDATION = ThreadPoolExecutor(max_workers=2, thread_name_prefix="portal-revalidation")
+CACHE = PortalCache()
+LOG = logging.getLogger(__name__)
+PRIMARY = ("finance", "logistics", "customers", "products", "inventory", "simulated", "ops")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 
 
 def query(sql):
-    return trino_query(sql, user="superset_reader")
+    return trino_query(sql, user="superset_reader", poll_interval=0.025, timeout=8)
+
+
+def stream_quality():
+    """Latest pipeline counters: cumulative, not scoped to the sales filter."""
+    path = ProjectPaths.from_env().runtime / "streaming/orders-v1/metrics.json"
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        fields = ("offsets", "accepted", "duplicates", "rejections", "conflict_ids")
+        if not all(type(raw.get(key)) is int and raw[key] >= 0 for key in fields):
+            return None
+        if raw["offsets"] != raw["accepted"] + raw["duplicates"] + raw["rejections"]:
+            return None
+        return {key: raw[key] for key in fields} | {
+            "observed_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
+        }
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def one(params, key, default=None):
@@ -139,7 +169,7 @@ def dataset(name, params, execute=query):
         bounds = execute(f"SELECT min({clock}),max({clock}) FROM {table} WHERE {guard}")[0]
         if bounds[1] is not None:
             end = day(bounds[1])
-            start = max(day(bounds[0]), end - timedelta(days=29))
+            start = max(day(bounds[0]), end - timedelta(days=30 if name == "simulated" else 29))
             if name == "inventory":
                 start = end
         else:
@@ -166,20 +196,30 @@ def dataset(name, params, execute=query):
         "spend-daily": "business_date,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
         "spend-monthly": "business_date,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
     }.get(name, columns)
-    rows = execute(f"SELECT {columns} FROM {table} WHERE {where} {group_by} ORDER BY {order} OFFSET {(page-1)*25} LIMIT 26")
-    values = execute(f"SELECT {SUMMARY[name]} FROM {table} WHERE {where}")[0] if name in SUMMARY else []
-    chart = []
+    statements = {"rows": f"SELECT {columns} FROM {table} WHERE {where} {group_by} ORDER BY {order} OFFSET {(page-1)*25} LIMIT 26"}
+    if name in SUMMARY:
+        statements["summary"] = f"SELECT {SUMMARY[name]} FROM {table} WHERE {where}"
     if name == "finance":
         # Compare merchandise only. Direct net and marketplace net are different measures.
-        chart = execute(f"SELECT channel,sum(comparable_merchandise),count(comparable_merchandise),count(*) FROM {table} WHERE {where} GROUP BY channel ORDER BY channel")
+        statements["chart"] = (f"SELECT channel,sum(comparable_merchandise),count(comparable_merchandise),count(*) "
+                               f"FROM {table} WHERE {where} GROUP BY channel ORDER BY channel")
+    if name in {"products", "product-sales", "logistics"}:
+        flags = ",".join(f"'{status}'" for status in PARTIAL)
+        statements["coverage"] = (f"SELECT DISTINCT coverage_status FROM {table} WHERE {where} "
+                                  f"AND coverage_status IN ({flags}) ORDER BY coverage_status")
+    results = (dict(zip(statements, PARTS.map(execute, statements.values()), strict=True)) if execute is query
+               else {key: execute(sql) for key, sql in statements.items()})
+    rows = results["rows"]
+    values = results["summary"][0] if "summary" in results else []
     return dict(view=name, origin=origin, start=str(start), end=str(end), channel=channel, carrier=carrier,
                 channel_filter=group is not None, page=page, columns=heading.split(","), rows=rows[:25],
-                has_next=len(rows) > 25, summary=list(zip(LABELS.get(name, ()), values, strict=True)), chart=chart)
+                has_next=len(rows) > 25, summary=list(zip(LABELS.get(name, ()), values, strict=True)),
+                chart=results.get("chart", []), coverage=[row[0] for row in results.get("coverage", [])])
 
 
 def operations_status():
     base = os.getenv("SHOPVN_MONITOR_URL", "http://127.0.0.1:19108")
-    with urlopen(base + "/api/status", timeout=4) as response:
+    with urlopen(base + "/api/status", timeout=1.5) as response:
         raw = json.load(response)
     services = raw.get("services", {})
     now = datetime.now(timezone.utc)
@@ -197,23 +237,60 @@ def operations_status():
             "sla": raw.get("sla", {})}
 
 
+def cached_view(name, params, *, refresh=False):
+    # Normalize default filters so the default date reset and navigation share a key.
+    defaults = {"channel": ["all"], "carrier": ["all"], "page": ["1"]}
+    key = (name, tuple(sorted((k, tuple(v)) for k, v in params.items() if defaults.get(k) != v)))
+
+    def load():
+        slots = WARM_GATE if refresh else GATE
+        if not slots.acquire(timeout=2):
+            raise RuntimeError("Portal query slots occupied")
+        try:
+            return dataset(name, params)
+        finally:
+            slots.release()
+
+    return CACHE.get(key, load, refresh=refresh, enqueue=None if refresh else REVALIDATION.submit)
+
+
+def warm_views():
+    names = (*PRIMARY, *(name for name in VIEWS if name not in PRIMARY))
+
+    def warm(name):
+        # Ops stays live with its separate heartbeat check; do not TTL-cache it.
+        if name == "ops" or CACHE.age((name, ())) < 95:
+            return
+        try:
+            cached_view(name, {}, refresh=True)
+        except (OSError, RuntimeError, KeyError, ValueError) as exc:
+            LOG.warning("Portal warmup %s: %s", name, type(exc).__name__)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        while True:
+            list(pool.map(warm, names))
+            time.sleep(25)
+
+
 class Handler(BaseHTTPRequestHandler):
-    def deliver(self, status, payload, content_type):
+    def deliver(self, status, payload, content_type, *, cache_status=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-        self.end_headers()
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        if cache_status:
+            self.send_header("X-ShopVN-Cache", cache_status)
         try:
+            self.end_headers()
             self.wfile.write(payload)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass  # The browser can cancel when switching analytical views.
 
-    def json(self, status, value):
-        self.deliver(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+    def json(self, status, value, **metadata):
+        self.deliver(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8", **metadata)
 
     def do_GET(self):
         if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
@@ -230,18 +307,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, {"status": "up", "scope": "http_process_only"})
         if url.path != "/api/ops" and not url.path.startswith("/api/view/"):
             return self.json(404, {"error": "Không tìm thấy chức năng."})
-        if not GATE.acquire(blocking=False):
-            return self.json(503, {"error": "Hệ thống đang bận. Vui lòng thử lại."})
         try:
-            result = operations_status() if url.path == "/api/ops" else dataset(
-                url.path.rsplit("/", 1)[1], parse_qs(url.query, keep_blank_values=True, max_num_fields=8))
-            return self.json(200, result)
+            if url.path == "/api/ops":
+                return self.json(200, operations_status())
+            name = url.path.rsplit("/", 1)[1]
+            params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8)
+            entry, state = cached_view(name, params)
+            result = {**entry.value, "cache": {"stale": state == "stale",
+                      "loaded_at": datetime.fromtimestamp(entry.loaded_unix, timezone.utc).isoformat()}}
+            if name == "simulated":
+                result["stream_quality"] = stream_quality()
+            return self.json(200, result, cache_status=state)
         except ValueError as exc:
             return self.json(400, {"error": str(exc)})
         except (OSError, RuntimeError, KeyError):
             return self.json(503, {"error": "Không đọc được dữ liệu đã công bố. Kiểm tra Trino hoặc bộ giám sát rồi thử lại."})
-        finally:
-            GATE.release()
 
     def do_POST(self):
         return self.json(405, {"error": "Giao diện phân tích chỉ đọc."})
@@ -253,7 +333,9 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     port = int(os.getenv("SHOPVN_PORTAL_PORT", "18110"))
     print(f"ShopVN portal: http://127.0.0.1:{port}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        Thread(target=warm_views, name="portal-warmup", daemon=True).start()
+        server.serve_forever()
 
 
 if __name__ == "__main__":

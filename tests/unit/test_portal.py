@@ -60,4 +60,4 @@ def test_logistics_carrier_limits_dataset_and_summary():
     result = dataset("logistics", {"start": ["2026-06-07"], "end": ["2026-06-07"],
                                     "carrier": ["ghn"], "channel": ["direct_web"]}, execute)
     assert result["carrier"] == "ghn"
-    assert len(statements) == 2 and all("carrier='ghn'" in sql and "channel='web'" in sql for sql in statements)
+    assert len(statements) == 3 and all("carrier='ghn'" in sql and "channel='web'" in sql for sql in statements)

@@ -10,14 +10,13 @@
 <body>
   <a class="skip" href="#main">Đến nội dung chính</a>
   <aside class="sidebar">
-    <div class="brand"><span class="mark" aria-hidden="true">S</span><div>ShopVN<small>DATA PLATFORM</small></div></div>
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 4 14 4 14 0V6M5 12v6c0 4 14 4 14 0v-6"/></svg></span><div>ShopVN<small>Data Platform</small></div></div>
     <nav aria-label="Phân hệ" id="nav"></nav>
-    <div class="sidebar-foot"><span>LOCAL WORKSPACE</span><small>Kho dữ liệu chỉ đọc</small></div>
+    <div class="sidebar-foot"><span>Không gian làm việc</span><small>Máy local · Chỉ đọc</small></div>
   </aside>
   <main id="main">
-    <header class="top"><p>PHÂN TÍCH NGHIỆP VỤ</p><span id="origin" class="pill">Dữ liệu nguồn</span></header>
+    <header class="top"><p>Không gian phân tích <span aria-hidden="true">/</span> <strong id="kicker">Tài chính</strong></p><span id="origin" class="pill">Dữ liệu nguồn</span></header>
     <section class="intro">
-      <p class="eyebrow" id="kicker">TÀI CHÍNH</p>
       <h1 id="title">Hiệu quả bán hàng</h1>
       <p id="description"></p>
     </section>
@@ -36,18 +35,25 @@
       <button class="primary" type="submit">Áp dụng</button>
       <button id="reset" type="button">Kỳ có dữ liệu</button>
     </form>
-    <p id="message" role="status" aria-live="polite"></p>
+    <p id="message" role="status" aria-live="polite" hidden></p>
     <div id="cards" class="cards"></div>
-    <section id="chart" class="chart" hidden aria-label="Giá trị hàng hóa theo kênh"></section>
+    <details id="scope" class="scope" hidden>
+      <summary><span id="scope-status"></span><span class="scope-hint">Phạm vi và dấu thời gian</span></summary>
+      <div id="scope-details"></div>
+    </details>
+    <div id="workspace" class="workspace">
     <section id="detail" class="detail" hidden>
-      <div class="detail-top"><div><h2 id="detail-title">Dữ liệu chi tiết</h2><p id="range"></p></div>
-        <button id="download" type="button">Tải CSV trang này</button></div>
-      <p class="table-hint">Cuộn ngang trong bảng để xem thêm cột.</p>
+      <div class="detail-top"><div><h2 id="detail-title">Chi tiết báo cáo</h2><p id="range"></p></div>
+        <div class="table-actions"><button id="toggle-columns" type="button" aria-expanded="false">Thêm cột</button>
+        <button id="download" type="button">Tải CSV</button></div></div>
       <div class="table-wrap" tabindex="0" aria-label="Bảng dữ liệu có thể cuộn">
         <table><thead id="headers"></thead><tbody id="rows"></tbody></table>
       </div>
       <div class="pagination"><button type="button" id="prev">Trang trước</button><span id="page"></span><button type="button" id="next">Trang sau</button></div>
     </section>
+      <section id="chart" class="chart" hidden aria-label="Biểu đồ báo cáo"></section>
+    </div>
+    <section id="stream-quality" class="stream-quality" hidden></section>
     <section id="operations" class="operations" hidden></section>
     <footer>ShopVN Data Platform · Giờ nghiệp vụ Việt Nam · <a href="http://127.0.0.1:18088" target="_blank" rel="noreferrer">Phân tích chuyên sâu trong Superset</a></footer>
   </main>
