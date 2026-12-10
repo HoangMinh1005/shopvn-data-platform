@@ -9,6 +9,7 @@ BRONZE = "shopvn.simulated_bronze.order_events"
 SILVER = "shopvn.simulated_silver.order_events"
 REJECTS = "shopvn.simulated_silver.order_event_rejections"
 MART = "shopvn.simulated_analytics.mart_simulated_orders_daily"
+TOPIC = "shopvn.simulated.orders.v1"
 PARSED_SCHEMA = "error STRING,event_id STRING,order_id STRING,version INT,status STRING,event_at STRING,payload_sha256 STRING,units LONG,amount_vnd LONG,items_json STRING"
 
 
@@ -23,36 +24,55 @@ def decode(raw, key):
         return ("invalid_order_snapshot", *([None] * 9))
 
 
-def publish_batch(spark, batch, batch_id, runtime):
+def append_offsets(spark, batch):
+    """Commit Kafka offsets idempotently before advancing the Spark checkpoint."""
+    from pyspark.sql import functions as f
+
+    from shopvn.common.iceberg import with_hash
+
+    for ns in ("simulated_bronze", "simulated_silver", "simulated_analytics"):
+        spark.sql(f"CREATE NAMESPACE IF NOT EXISTS shopvn.{ns}")
+    arrivals = with_hash(batch.selectExpr(
+        "topic", "partition", "offset", "timestamp AS broker_timestamp",
+        "CAST(key AS STRING) kafka_key", "CAST(value AS STRING) payload"),
+        "offset_key", ["topic", "partition", "offset"]).withColumn("data_origin", f.lit("simulated"))
+    if spark.catalog.tableExists(BRONZE):
+        arrivals.createOrReplaceTempView("kafka_arrivals")
+        try:
+            spark.sql(f"""MERGE INTO {BRONZE} b USING kafka_arrivals a ON b.offset_key=a.offset_key
+                       WHEN NOT MATCHED THEN INSERT *""")
+        finally:
+            spark.catalog.dropTempView("kafka_arrivals")
+    else:
+        arrivals.writeTo(BRONZE).using("iceberg").create()
+
+
+def reduce_bronze(spark, runtime, batch_id=None):
+    """Classify all durable offsets once, then publish the simulated-only marts."""
     from pyspark.sql import Window
     from pyspark.sql import functions as f
 
-    from shopvn.common.iceberg import replace_table, with_hash
-    from shopvn.common.spark_runtime import acquire_writer_lock
+    from shopvn.common.iceberg import replace_table
 
-    if batch.isEmpty():
+    metrics_path = runtime / "metrics.json"
+    if not spark.catalog.tableExists(BRONZE):
         return
-    lock = acquire_writer_lock(spark)
+    bronze_snapshot = spark.sql(f"SELECT snapshot_id FROM {BRONZE}.snapshots ORDER BY committed_at DESC LIMIT 1").first()[0]
     try:
-        for ns in ("simulated_bronze", "simulated_silver", "simulated_analytics"):
-            spark.sql(f"CREATE NAMESPACE IF NOT EXISTS shopvn.{ns}")
-        arrivals = with_hash(batch.selectExpr("topic", "partition", "offset", "timestamp AS broker_timestamp",
-                                              "CAST(key AS STRING) kafka_key", "CAST(value AS STRING) payload"),
-                             "offset_key", ["topic", "partition", "offset"])
-        arrivals = arrivals.withColumn("data_origin", f.lit("simulated"))
-        if spark.catalog.tableExists(BRONZE):
-            arrivals.createOrReplaceTempView("kafka_arrivals")
-            spark.sql(f"""MERGE INTO {BRONZE} b USING kafka_arrivals a ON b.offset_key=a.offset_key
-                       WHEN NOT MATCHED THEN INSERT *""")
-        else:
-            arrivals.writeTo(BRONZE).using("iceberg").create()
+        previous = json.loads(metrics_path.read_text())
+        if previous.get("bronze_snapshot") == bronze_snapshot:
+            return
+    except (OSError, ValueError, AttributeError):
+        pass
 
-        # The local bounded demo rebuilds from durable Bronze, including all prior event IDs.
-        parsed = (spark.table(BRONZE).withColumn("decoded", f.udf(decode, PARSED_SCHEMA)("payload", "kafka_key"))
-                  .select("topic", "partition", "offset", "broker_timestamp", "data_origin", "decoded.*").cache())
+    parsed = (spark.read.option("snapshot-id", str(bronze_snapshot)).table(BRONZE)
+              .withColumn("decoded", f.udf(decode, PARSED_SCHEMA)("payload", "kafka_key"))
+              .select("topic", "partition", "offset", "broker_timestamp", "data_origin", "decoded.*").cache())
+    try:
         valid = parsed.filter("error IS NULL")
-        conflicts = (valid.groupBy("event_id").agg(f.countDistinct("payload_sha256").alias("variants"))
-                     .filter("variants>1").select("event_id"))
+        conflicts = (valid.groupBy("event_id").agg(f.min("payload_sha256").alias("first"),
+                                                   f.max("payload_sha256").alias("last"))
+                     .filter("first<>last").select("event_id"))
         conflict_rows = valid.join(conflicts, "event_id").withColumn("error", f.lit("event_payload_conflict"))
         invalid = parsed.filter("error IS NOT NULL").unionByName(conflict_rows)
         non_conflicting = valid.join(conflicts, "event_id", "left_anti")
@@ -74,31 +94,55 @@ def publish_batch(spark, batch, batch_id, runtime):
         replace_table(spark, invalid, REJECTS, runtime / "stage")
         replace_table(spark, distinct_events, SILVER, runtime / "stage")
         replace_table(spark, daily, MART, runtime / "stage")
-        status = dict(batch_id=batch_id, offsets=valid_count + errors, accepted=accepted, rejections=errors,
+        status = dict(batch_id=batch_id, bronze_snapshot=bronze_snapshot,
+                      offsets=valid_count + errors, accepted=accepted, rejections=errors,
                       duplicates=valid_count - accepted, conflict_ids=bad_conflicts, **totals)
         tmp = runtime / "metrics.partial"
         tmp.write_text(json.dumps(status, indent=2), encoding="utf-8")
-        tmp.replace(runtime / "metrics.json")
-        parsed.unpersist()
+        tmp.replace(metrics_path)
         print(json.dumps(status), flush=True)
     finally:
-        lock.close()
+        parsed.unpersist()
 
 
-def run(spark, runtime, brokers, *, continuous=False, max_offsets=1000):
+def run(spark, runtime, brokers, *, continuous=False, max_offsets=1000, defer_analytics=False):
+    from shopvn.common.spark_runtime import acquire_writer_lock
+
     runtime = Path(runtime)
     runtime.mkdir(parents=True, exist_ok=True)
     if not 1 <= max_offsets <= 30_000:
         raise ValueError("Invalid local backpressure bound")
+    if continuous and defer_analytics:
+        raise ValueError("Deferred analytics is only available for bounded runs")
+
+    def commit(batch, batch_id):
+        if batch.isEmpty():
+            return
+        lock = acquire_writer_lock(batch.sparkSession)
+        try:
+            append_offsets(batch.sparkSession, batch)
+            if not defer_analytics:
+                reduce_bronze(batch.sparkSession, runtime, batch_id)
+        finally:
+            lock.close()
+
     source = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", brokers)
-              .option("subscribe", "shopvn.simulated.orders.v1").option("startingOffsets", "earliest")
+              .option("subscribe", TOPIC).option("startingOffsets", "earliest")
               .option("failOnDataLoss", "true").option("maxOffsetsPerTrigger", max_offsets).load())
     stream = (source.writeStream.option("checkpointLocation", str(runtime / "checkpoint"))
-              .foreachBatch(lambda batch, bid: publish_batch(batch.sparkSession, batch, bid, runtime)))
+              .foreachBatch(commit))
     # SIGINT/termination can be resumed with the same persistent checkpoint and offset-dedup sink.
     query = (stream.trigger(processingTime="10 seconds") if continuous else stream.trigger(availableNow=True)).start()
     try:
         query.awaitTermination()
+        if defer_analytics:
+            # Rebuild even with no new Kafka input if the previous process committed
+            # Bronze offsets and was interrupted before publication.
+            lock = acquire_writer_lock(spark)
+            try:
+                reduce_bronze(spark, runtime)
+            finally:
+                lock.close()
     finally:
         if query.isActive:
             query.stop()
