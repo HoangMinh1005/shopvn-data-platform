@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopVN | Data Platform</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Đến nội dung chính</a>
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true">S</span><div>ShopVN<small>DATA PLATFORM</small></div></div>
+    <nav aria-label="Phân hệ" id="nav"></nav>
+    <div class="sidebar-foot"><span>LOCAL WORKSPACE</span><small>Kho dữ liệu chỉ đọc</small></div>
+  </aside>
+  <main id="main">
+    <header class="top"><p>PHÂN TÍCH NGHIỆP VỤ</p><span id="origin" class="pill">Dữ liệu nguồn</span></header>
+    <section class="intro">
+      <p class="eyebrow" id="kicker">TÀI CHÍNH</p>
+      <h1 id="title">Hiệu quả bán hàng</h1>
+      <p id="description"></p>
+    </section>
+    <div id="subnav" class="subnav" aria-label="Báo cáo"></div>
+    <form id="filters" class="filters">
+      <label>Từ ngày<input id="start" type="date" required></label>
+      <label>Đến ngày<input id="end" type="date" required></label>
+      <label id="channel-field">Kênh<select id="channel">
+        <option value="all">Tất cả kênh</option><option value="direct_web">Web</option>
+        <option value="direct_app">Ứng dụng</option><option value="lazada">Lazada</option>
+        <option value="shopee">Shopee</option><option value="tiktok">TikTok</option>
+      </select></label>
+      <button class="primary" type="submit">Áp dụng</button>
+      <button id="reset" type="button">Kỳ có dữ liệu</button>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+    <div id="cards" class="cards"></div>
+    <section id="chart" class="chart" hidden aria-label="Giá trị hàng hóa theo kênh"></section>
+    <section id="detail" class="detail" hidden>
+      <div class="detail-top"><div><h2 id="detail-title">Dữ liệu chi tiết</h2><p id="range"></p></div>
+        <button id="download" type="button">Tải CSV trang này</button></div>
+      <p class="table-hint">Cuộn ngang trong bảng để xem thêm cột.</p>
+      <div class="table-wrap" tabindex="0" aria-label="Bảng dữ liệu có thể cuộn">
+        <table><thead id="headers"></thead><tbody id="rows"></tbody></table>
+      </div>
+      <div class="pagination"><button type="button" id="prev">Trang trước</button><span id="page"></span><button type="button" id="next">Trang sau</button></div>
+    </section>
+    <section id="operations" class="operations" hidden></section>
+    <footer>ShopVN Data Platform · Giờ nghiệp vụ Việt Nam · <a href="http://127.0.0.1:18088" target="_blank" rel="noreferrer">Phân tích chuyên sâu trong Superset</a></footer>
+  </main>
+</body>
+</html>

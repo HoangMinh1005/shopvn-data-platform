@@ -22,12 +22,14 @@ shopvn-inventory = "shopvn.jobs.inventory:main"
 shopvn-marketplace-extract = "shopvn.ingestion.sftp:main"
 shopvn-marketplace = "shopvn.jobs.marketplace:main"
 shopvn-monitor = "shopvn.monitoring.exporter:main"
+shopvn-portal = "shopvn.portal:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
 "shopvn.ingestion" = ["sql/*.sql"]
+"shopvn" = ["portal_assets/*.html", "portal_assets/*.css", "portal_assets/*.js"]
 
 [tool.ruff]
 target-version = "py311"
