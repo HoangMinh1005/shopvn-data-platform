@@ -1,123 +1,110 @@
 # ShopVN Data Platform
 
-Dự án phân tích thương mại điện tử với Spark Lakehouse, Iceberg và Kafka mô phỏng. Đã có bản bàn giao MVP local với portal; các điều kiện nghiệm thu cuối và SLA dữ liệu sống còn mở.
+Nền tảng phân tích thương mại điện tử hợp nhất PostgreSQL, Logistics REST API và file marketplace qua SFTP. Stack local: Spark, Iceberg/MinIO, Airflow, Trino, Kafka, Superset và portal tiếng Việt.
 
-Portal chỉ đọc: [http://127.0.0.1:18110](http://127.0.0.1:18110). Trên máy đã dựng stack, cài project editable rồi chạy `.venv/Scripts/python.exe -m shopvn.portal` (Linux: `.venv/bin/python -m shopvn.portal`). Cách khởi động phụ thuộc, demo và xử lý sự cố: [runbook S7](docs/runbooks/stage7-mvp-local.md).
+**Trạng thái: MVP local để demo, kiểm thử và bàn giao.** Mở [portal](http://127.0.0.1:18110) khi stack đang chạy. Chưa nghiệm thu production và chưa đạt SLA dữ liệu nguồn D−1 trước 08:00. [Bằng chứng theo scope](docs/verification/README.md) là căn cứ đánh giá.
 
-## Trạng thái hiện tại
+## Phạm vi nghiệp vụ
 
-- Đã tổ chức tài liệu, ghi nhận nghiệp vụ đã duyệt và khởi tạo Git repository.
-- Có Compose cho ba nguồn PostgreSQL, Logistics API và SFTP.
-- Core Spark–Iceberg–MinIO–JDBC Catalog–Trino đã chạy thành công. Direct Finance có Bronze/Silver/Gold, source reconciliation và biểu đồ từ Trino; có Airflow orchestration và Prometheus/Grafana giám sát.
-- ERD và kế hoạch cũ được giữ trong `legacy/`; đọc baseline hiện hành trước khi dùng lại.
-- Chặng 1 đã mở rộng PostgreSQL → Bronze/Silver đủ 9 bảng, SCD2 observed-time/day-as-of, current stock và EOD thật từ go-live. Có 84 unit tests, 19 Spark integration cases, 3 kiểm thử clock trong runtime Airflow, 3 fresh-process Finance replays và smoke test failure → recovery. [Bằng chứng thực thi](docs/verification/README.md) ghi rõ scope đã pass và phần còn thiếu.
-- EOD đầu tiên của ngày 11/11/2026 được chụp tự động lúc 00:00:02,154 ngày 12/11 giờ Việt Nam: 2.000 sản phẩm, 5.053.681 đơn vị tồn. Đây là quan sát gần cutoff trong cửa sổ 60 giây đã duyệt, không phải tồn chính xác tuyệt đối tại 00:00. [Runbook chặng 1](docs/runbooks/stage1-postgres-inventory.md).
-- Nghiệp vụ hiện hành v1.1 đã chốt: FIN02 net customer amount là KPI Finance chính cho direct; inventory chỉ current stock và actual snapshots từ go-live, chặn June backfill. [Biên bản BR31/BR32](docs/business/decisions/2026-11-11-finance-inventory.md).
-- **S2 — SFTP + Finance marketplace** đã có implementation và self-verification: 85 valid files, 3 missing, 2 checksum mismatch; 63.103 accepted sales lines. Certified marketplace reported net 606.161.750.704 VND là tổng quan sát **partial**, không phải tổng tháng đầy đủ hoặc bank cash. [Runbook S2](docs/runbooks/stage2-marketplace-finance.md).
-- Mốc S2: 122 unit tests và 29 Spark cases (4 base + 15 temporal + 10 marketplace), actual Airflow failure/recovery và 3 SFTP fresh-process replays đã pass. Direct-after-marketplace regression giữ nguyên FIN02. S2 vẫn chờ nhóm review/duyệt đóng stage.
-- Mốc S3–S6 ngày 27/11/2026: Logistics DAG đối soát ngày 30/06 (6.298 đơn), 9 subject marts đã công bố, Kafka/Spark có luồng mô phỏng riêng, Superset có 5 dashboard/16 biểu đồ. Phạm vi test local và ngoại lệ xem [runbook S3–S6](docs/runbooks/stages3-6-local.md).
-- Mốc S7 ngày 10/12/2026: portal tiếng Việt, hiển thị coverage và SLA riêng, marts bổ sung, diễn tập restore cô lập và workflow CI kiểm tra core. Đọc [báo cáo tóm tắt](docs/reports/s7-mvp-summary.md) và [báo cáo chi tiết](docs/reports/s7-mvp-detailed.md) trước khi dùng số liệu demo để kết luận về production hoặc cam kết SLA.
-
-## Tài liệu bắt đầu
-
-| Nội dung | Tài liệu |
+| Phân hệ | Đầu ra và cách đọc |
 |---|---|
-| Bản đồ tài liệu và thứ tự ưu tiên | [docs/README.md](docs/README.md) |
-| Yêu cầu gốc | [Project requirements](docs/sources/01_project_requirements.md) |
-| Mô tả nguồn | [Dataset guide](docs/sources/02_dataset_guide.md) |
-| Quy tắc nghiệp vụ đã duyệt | [Business rules v1.1](docs/business/business-rules-v1.md) |
-| Kiến trúc và stack đã chọn | [Architecture baseline](docs/architecture/baseline-v1.md) |
-| Data model hiện hành và các điểm cần xác minh | [Model baseline](docs/data-model/README.md) |
-| Kế hoạch triển khai và checklist chính thức | [MVP implementation plan](docs/architecture/mvp-implementation-plan.md) |
-| Checklist tiền triển khai và nền tảng đã kiểm chứng | [Implementation readiness](docs/architecture/implementation-readiness.md) |
-| Kết quả profiling thực tế | [Source findings](docs/profiling/findings.md) |
-| KPI contracts | [KPI contracts v1](docs/business/kpi-contracts-v1.md) |
-| Data dictionary và mapping | [Gold data dictionary](docs/data-model/data-dictionary-v1.md) |
-| ERD hiện hành | [Gold ERD](docs/data-model/gold-erd.md) |
-| Bộ số nghiệm thu | [Acceptance cases](docs/business/acceptance-cases.md) |
-| Core lakehouse spike | [Spike runbook](infra/platform/spike/README.md) |
-| Kết quả triển khai direct Finance | [Verification report + chart](docs/verification/README.md) |
-| Airflow + Prometheus/Grafana | [Setup và vận hành](infra/platform/airflow/README.md) |
-| Cấu trúc code và migration | [Application structure](docs/architecture/code-structure.md) |
-| PostgreSQL 9 bảng, temporal model và tồn kho | [Chặng 1](docs/runbooks/stage1-postgres-inventory.md) |
-| SFTP và Finance marketplace | [S2 runbook](docs/runbooks/stage2-marketplace-finance.md) |
-| Cách đóng góp | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Finance | FIN02 direct sau refund; FIN05 do sàn báo cáo; so sánh tiền hàng, voucher/discount và T+15. Hai chỉ số net khác cơ sở, không cộng; T+15 không phải tiền đã nhận. |
+| Giao vận | Theo dõi hãng, tỉnh, trạng thái, giao lại và trễ ETA. Không tìm thấy shipment khác với giao thất bại. |
+| Khách hàng | Chi tiêu, voucher, loyalty quan sát và cohort. Mã khách được HMAC; không suy lịch sử hạng trước go-live. |
+| Sản phẩm và tồn | Sản lượng, giá bán dưới giá vốn, current stock và EOD đủ cửa sổ. Không dựng EOD tháng 6 hay điền 0 khi không đủ dữ liệu. |
+| Mô phỏng | Đơn hoàn tất, sản lượng, ngày cao điểm và duplicate/rejection/conflict. Dữ liệu synthetic nằm ngoài Finance/tồn kho nguồn. |
 
-## Cấu trúc thư mục
+## Kiến trúc
 
-```text
-docs/                   Tài liệu nguồn, nghiệp vụ, kiến trúc, model và runbook
-infra/sources/          Compose cho nguồn dữ liệu được cung cấp
-infra/platform/         Core lakehouse và Airflow/monitoring Compose
-dags/                   Airflow DAGs
-src/shopvn/             Package: ingestion, layers, marts, pipelines, jobs, orchestration
-schemas/                Schema contract của nguồn và Kafka
-sql/                    Trino views và truy vấn đối soát
-scripts/                Bootstrap, profiling, backfill, công cụ tài liệu
-tests/                  Unit/integration tests và fixture giả lập
-.github/workflows/      CI kiểm tra repository
+```mermaid
+flowchart LR
+  S["PostgreSQL · API · SFTP"] --> A["Airflow · chỉ đọc"]
+  A --> B["Spark · Bronze → Silver → Gold"]
+  B --> D{"Đối soát / DQ"}
+  D -->|Đạt trong phạm vi| I["Iceberg · MinIO + JDBC catalog"]
+  D -->|Không đạt| O["Ops audit · giữ bản đã công bố"]
+  O --> G["Prometheus / Grafana"]
+  Z["Simulator"] --> K["Kafka"] --> R["Spark Structured Streaming"]
+  R --> N["Iceberg · simulated_analytics"]
+  I --> T["Trino"]
+  N --> T
+  T --> U["Portal / Superset"]
 ```
 
-Các tầng được tách trong src/shopvn/transformations/bronze, silver, gold; Finance mart ở src/shopvn/marts và workflow ở src/shopvn/pipelines. Scripts chỉ giữ CLI wrappers và công cụ repository. Xem [bản đồ code](docs/architecture/code-structure.md).
+PostgreSQL nguồn được đọc theo snapshot nhất quán; SFTP kiểm checksum trước parse; Logistics tách lỗi truyền tải với shipment không tồn tại. Chỉ công bố mart sau khi qua kiểm tra theo phạm vi. Atomic replace của một bảng Iceberg không phải giao dịch nhiều bảng. Portal chỉ bind loopback và đọc mart trong allowlist, không ghi nguồn.
 
-## Chuẩn bị môi trường
+## Cài đặt và chạy local
 
-Docker Desktop/WSL2 với Linux containers, Docker Compose và Git. Python cho application dự kiến là **3.11** trong môi trường riêng/container; Python hiện có trên máy không tự quyết định phiên bản runtime của dự án.
+**Yêu cầu:** Python 3.11, Git, Docker Compose với Linux containers (Windows: Docker Desktop/WSL2) và đủ đĩa cho image, Kafka, Iceberg. Máy kiểm chứng cấp khoảng 6,8 GiB RAM cho Docker; chạy một Spark writer tại một thời điểm. Node và Playwright chỉ cần cho browser test.
 
-Chạy lệnh từ thư mục gốc repository. Nếu chưa có `.env`:
+Từ root repo, tạo môi trường Python:
 
 ```powershell
-Copy-Item .env.example .env
+py -3.11 -m venv .venv
+.venv/Scripts/python.exe -m pip install -r requirements-preparation.txt
+.venv/Scripts/python.exe -m pip install -e '.[ingestion,marketplace,monitoring]'
 ```
 
-Điền credential của bộ nguồn vào `.env`. Máy hiện tại đã có `.env` cục bộ dựa trên cấu hình demo được cung cấp; file này bị Git bỏ qua. Credential mô tả trong tài liệu nguồn là của môi trường demo, không phải credential triển khai thực tế. Tự đổi giá trị trong `.env` không đảm bảo đổi được tài khoản đã được bake vào image nguồn.
+Trên Linux, dùng `python3.11 -m venv .venv` và `.venv/bin/python`. Với môi trường uv không có pip, dùng `uv pip install` tương ứng.
 
-## Kiểm tra và chạy nguồn
+1. **Nguồn.** Nếu chưa có `.env`, sao chép [.env.example](.env.example) và điền thông tin truy cập do nhóm cung cấp. Không ghi đè secrets/HMAC key của stack đang dùng. Nếu đang dùng bộ nguồn cũ, đọc [migration](docs/architecture/repository-migration.md) trước để tránh trùng cổng. Chỉ bật bộ nguồn mới khi cần:
+
+   ```powershell
+   docker compose --env-file .env -f infra/sources/docker-compose.yml up -d
+   ```
+
+2. **Core.** Fetch/build khi chưa có images hoặc build inputs thay đổi. Giữ nguyên tên Compose project để nối đúng network và volumes. Xem [core runbook](infra/platform/spike/README.md).
+
+   ```powershell
+   .venv/Scripts/python.exe scripts/bootstrap/fetch_spike_artifacts.py
+   docker compose --project-name shopvn-readiness --env-file .env -f infra/platform/spike/compose.yml build minio spark
+   docker compose --project-name shopvn-readiness --env-file .env -f infra/platform/spike/compose.yml up -d catalog minio trino
+   ```
+
+3. **Airflow.** Chuẩn bị PostgreSQL reader và pin host key SFTP theo [S1](docs/runbooks/stage1-postgres-inventory.md) và [S2](docs/runbooks/stage2-marketplace-finance.md). Chạy bootstrap, build và up theo [Airflow runbook](infra/platform/airflow/README.md). Không chia sẻ file local access do bootstrap tạo.
+4. **Mart và portal.** Trigger các DAG nguồn theo phạm vi hợp lệ rồi chạy `shopvn_subject_marts`. Với nguồn frozen June, truyền ngày tháng 6 theo [kịch bản demo](docs/runbooks/stage7-mvp-local.md). Mở portal bằng `.venv/Scripts/python.exe -m shopvn.portal`. Tùy chọn bật [Superset](docs/runbooks/stages3-6-local.md#s6-superset).
+
+| Dịch vụ | Local |
+|---|---|
+| Portal | [18110](http://127.0.0.1:18110) |
+| Airflow | [18081](http://127.0.0.1:18081) |
+| Trino | [18080](http://127.0.0.1:18080) |
+| Superset | [18088](http://127.0.0.1:18088) |
+| Grafana / Prometheus | [13000](http://127.0.0.1:13000) / [19090](http://127.0.0.1:19090/alerts) |
+
+## Mô phỏng ngang quy mô kênh bán
+
+Sau khi [bật Kafka, tạo topic và tải connector](docs/runbooks/stages3-6-local.md#s5-simulator-và-kafka):
 
 ```powershell
-docker compose --env-file .env -f infra/sources/docker-compose.yml config --quiet
-docker compose --env-file .env -f infra/sources/docker-compose.yml up -d
-docker compose --env-file .env -f infra/sources/docker-compose.yml ps
+.venv/Scripts/python.exe scripts/simulation/run_simulation.py --seed 2026121001 --anchor 2026-12-09T22:00:00+07:00
 ```
 
-Các lệnh trên chỉ chạy nguồn, chưa chạy platform. Dừng service và giữ container:
+- Mặc định `channel`: **128.000 đơn, 384.000 event**, trải trên 30 ngày và có một ngày đỉnh. Baseline đối chiếu tháng 6: Web **127.106** và App **84.700** đơn, tính tất cả trạng thái. Đây là so số lượng đơn, không phải so doanh thu, tỷ lệ hoàn tất hay lưu lượng thời gian thực.
+- `--profile weekly` là demo nhỏ với duplicate, conflict và out-of-order. `--orders` chỉ dành cho `channel`. Anchor có múi giờ, không được ở tương lai; ngày cuối profile `channel` kết thúc lúc 22:00 VN.
+- Runner kiểm hash connector, nạp Kafka qua bytes, xử lý tối đa 30.000 offset mỗi trigger và tổng hợp sau khi đọc xong. Dùng `--consume-only` để tiếp tục từ checkpoint nếu đã gửi input. Giữ cùng seed, anchor và profile nếu replay; dùng seed riêng cho kịch bản mới. Không chạy hai job dùng cùng checkpoint.
+
+## Phát triển và bàn giao
+
+| Thư mục | Trách nhiệm |
+|---|---|
+| `src/shopvn/` | Package ứng dụng: contracts, ingestion, transformation, marts, orchestration, portal và simulator |
+| `dags/` · `infra/` | Airflow DAGs, Compose, build inputs, monitoring và BI |
+| `scripts/bootstrap/` · `scripts/jobs/` | Khởi tạo môi trường; entry points cho Spark/Airflow/exporter |
+| `scripts/simulation/` · `scripts/verification/` | Chạy mô phỏng; profiling, diễn tập, kiểm thử và export bằng chứng |
+| `tests/` | Unit, Spark/Airflow/browser integration và fixtures |
+| `docs/` · `schemas/` · `sql/` | Tài liệu/ERD/runbook, hợp đồng dữ liệu, kiểm tra SQL |
 
 ```powershell
-docker compose --env-file .env -f infra/sources/docker-compose.yml stop
+.venv/Scripts/python.exe scripts/check_repository.py
+.venv/Scripts/python.exe -m pytest -q
+.venv/Scripts/ruff.exe check scripts src tests dags
 ```
 
-Compose cũ được chuyển từ root sang `infra/sources/`. Các lệnh chạy Compose trong tài liệu nguồn gốc cần được thay bằng lệnh ở README này. Xem [lưu ý migration](docs/architecture/repository-migration.md) nếu máy đang có container từ cấu hình cũ; không chạy đồng thời hai bộ nguồn cùng host port.
+- Vận hành: [Runbook S7](docs/runbooks/stage7-mvp-local.md) · [Hướng dẫn kiểm thử](tests/README.md).
+- Thiết kế: [Kiến trúc](docs/architecture/baseline-v1.md) · [Data model/ERD](docs/data-model/README.md) · [KPI contracts](docs/business/kpi-contracts-v1.md).
+- Tiến độ và đóng góp: [Kế hoạch S1–S7](docs/architecture/mvp-implementation-plan.md) · [Báo cáo bàn giao](docs/reports/s7-mvp-detailed.md) · [CONTRIBUTING](CONTRIBUTING.md).
 
-Nguồn PostgreSQL/API giữ mặc định `linux/arm64` như cấu hình được cung cấp, có thể cấu hình qua `SHOPVN_SOURCE_PLATFORM`. Kiểm tra image hỗ trợ kiến trúc nào trước khi đổi sang `linux/amd64`.
+Không đưa `.env`, PII, secrets, logs, checkpoints hay volumes vào Git. Dùng Compose `stop` để dừng và giữ dữ liệu; không dùng `down -v` làm thao tác thường ngày. Không expose stack local ra LAN/Internet.
 
-Platform sau này kết nối qua service name trong network `shopvn-net`:
-
-| Nguồn | Địa chỉ nội bộ | Trên máy host |
-|---|---|---|
-| PostgreSQL | `postgres:5432` | `localhost:5434` |
-| Logistics API | `http://api:8000` | `http://localhost:8000` |
-| SFTP | `sftp:22` | `localhost:2222` |
-
-Application đọc PostgreSQL bằng `shopvn_reader`; API nguồn giữ cấu hình tài khoản như bản được cung cấp, tách biệt với tài khoản ingestion.
-
-## Kiểm tra repository
-
-```powershell
-python -m pip install -r requirements-preparation.txt
-python -m pip install --no-deps -e .
-python scripts/check_repository.py
-docker compose --env-file .env -f infra/sources/docker-compose.yml config --quiet
-```
-
-Kiểm tra này xác nhận cấu trúc, link và env/key riêng không bị track. Tài liệu nguồn gốc chỉ kiểm tra tồn tại, không kiểm tra placeholder trong template. Chạy pytest và integration runners theo [kết quả kiểm chứng](docs/verification/README.md); repository checks không thay thế runtime tests.
-
-## Git và remote
-
-Nhánh chính: `main`. Dùng nhánh ngắn và review trước khi merge. Chặng 1 ở `feat/stage1-postgres-temporal-inventory`, phát triển từ refactor `a032d94`; chưa tự push hoặc merge. Với bản clone chưa có remote, cấu hình như sau:
-
-```powershell
-git remote add origin <REMOTE_URL>
-git push -u origin main
-```
-
-Giữ `.env`, dữ liệu thật, logs, checkpoints và volumes ngoài Git. Chỉ commit fixture nhỏ được giả lập.
+**Cổng còn mở:** nguồn giao dịch chỉ có tháng 6/2026; thiếu dữ liệu D−1 không được thay bằng synthetic. Coverage marketplace còn partial, Logistics chưa backfill hết tháng và OPS07 chưa duyệt. Restore fixture core không thay cho restore toàn stack; HA, auth/RBAC production và retention tự động chưa nghiệm thu.

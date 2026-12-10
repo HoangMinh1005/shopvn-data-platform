@@ -1,0 +1,36 @@
+{
+  "status": "verified_local",
+  "business_timezone": "Asia/Ho_Chi_Minh",
+  "source_reference": {
+    "date_range": ["2026-06-01", "2026-06-30"],
+    "population": "all direct orders, all statuses",
+    "web_orders": 127106,
+    "app_orders": 84700
+  },
+  "simulation": {
+    "seed": 2026121001,
+    "date_range": ["2026-11-10", "2026-12-09"],
+    "planned_orders": 128000,
+    "produced_kafka_events": 384000,
+    "verified_unique_completed_orders_in_seed": 128000,
+    "verified_merchandise_vnd_in_seed": 888194930000,
+    "microbatches": 13,
+    "offsets_reported_by_spark_progress": 384013,
+    "max_trigger_execution_ms": 6568,
+    "mart_total_completed_orders_including_previous_demos": 128729
+  },
+  "source_checks_after_run": {
+    "fin02_vnd": "1648602104364.00",
+    "current_stock_rows": 2000,
+    "current_stock_units": 5053681
+  },
+  "handoff_regression": {
+    "unit_tests_passed": 150,
+    "no_input_checkpoint_restart": "passed",
+    "isolated_core_load_and_restore": "passed",
+    "airflow_dag_import_errors": 0,
+    "browser_view_transitions_ms": [16, 69],
+    "browser_finance_filter_ms": 183
+  },
+  "scope": "Synthetic volume parity with each historical direct channel separately. Output validated by exact seed and distinct order identity. Spark trigger stats do not include the deferred analytics commit; this does not demonstrate a streaming production SLA."
+}

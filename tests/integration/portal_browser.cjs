@@ -89,11 +89,10 @@ async function main() {
     const simulation=await select("simulated");
     assert.equal(simulation.origin,"simulated");
     assert.match(await page.locator("#origin").innerText(),/mô phỏng/);
-    if (process.env.SHOPVN_VERIFY_WEEKLY === "1") {
-      assert.equal(simulation.rows.length,7);
-      assert.equal(simulation.rows.reduce((sum,row)=>sum+row[1],0),630);
-      assert.equal(Math.max(...simulation.rows.map(row=>row[1])),209);
-      assert.equal(await page.locator("#chart meter").count(),7);
+    if (process.env.SHOPVN_VERIFY_CHANNEL_LOAD === "1") {
+      assert.ok(simulation.summary[0][1]>=128000);
+      assert.ok(simulation.has_next);
+      assert.equal(await page.locator("#chart meter").count(),14);
       assert.match(await page.locator("#stream-quality").innerText(),/Event trùng/);
     }
     await page.screenshot({path:"runtime/s7/browser/simulation-desktop.png",fullPage:true});

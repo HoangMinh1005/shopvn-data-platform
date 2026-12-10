@@ -6,6 +6,8 @@ Cập nhật sau refactor: [refactor evidence](refactor.json) và [bản đồ c
 
 ## S7 — Bàn giao MVP local 10/12/2026
 
+[Kiểm chứng tải mô phỏng ngang kênh](streaming-channel-load.json): 128.000 đơn unique hoàn tất trong 30 ngày, cao hơn baseline số đơn tháng 6 của từng kênh Web/App. 384.000 event mới; 13 microbatch Spark; analytics chỉ tổng hợp khi đọc xong. Không tính demo lịch sử vào số đối soát theo seed. Kiểm tra số dư FIN02/current stock không đổi. Đây là volume test synthetic, không chứng minh SLA dữ liệu sống.
+
 [Evidence S7](stage7.json), [báo cáo chi tiết](../reports/s7-mvp-detailed.md), [tóm tắt](../reports/s7-mvp-summary.md), [runbook và demo](../runbooks/stage7-mvp-local.md). Kiểm chứng actual Airflow ba nguồn trong phạm vi công bố, browser portal, DQ/recovery và isolated core replay/load/restore. SLA D−1 cả direct, marketplace, Logistics đang quá hạn; không đánh dấu chấp nhận đầy đủ.
 
 ## S3 đến S6 — Kiểm chứng local ngày 27/11/2026
@@ -152,14 +154,14 @@ Giới hạn tại mốc refactor: full-snapshot extraction, dimensions pre-go-l
 ## Chạy lại trên máy hiện tại
 
 ```powershell
-.venv/Scripts/python.exe scripts/run_lakehouse_spike.py --keep-running
-.venv/Scripts/python.exe scripts/run_direct_slice.py --keep-running
-.venv/Scripts/python.exe scripts/render_finance_chart.py
-.venv/Scripts/python.exe scripts/export_verification.py
-.venv/Scripts/python.exe scripts/verify_airflow.py --business-date 2026-06-30
-.venv/Scripts/python.exe scripts/export_airflow_verification.py
+.venv/Scripts/python.exe scripts/verification/run_lakehouse_spike.py --keep-running
+.venv/Scripts/python.exe scripts/verification/run_direct_slice.py --keep-running
+.venv/Scripts/python.exe scripts/verification/render_finance_chart.py
+.venv/Scripts/python.exe scripts/verification/export_verification.py
+.venv/Scripts/python.exe scripts/verification/verify_airflow.py --business-date 2026-06-30
+.venv/Scripts/python.exe scripts/verification/export_airflow_verification.py
 .venv/Scripts/python.exe tests/integration/verify_direct_replay.py
-.venv/Scripts/python.exe scripts/export_refactor_verification.py
+.venv/Scripts/python.exe scripts/verification/export_refactor_verification.py
 ```
 
 Direct runner mặc định extract snapshot mới. Muốn replay snapshot cũ, thêm --snapshot-id với ID trong runtime/direct/latest-snapshot.json; không sửa CSV/manifest để tạo số khớp. Nếu gặp mismatch, mart không được publish, xem runtime/direct/direct-result.json và direct-slice-report.json.

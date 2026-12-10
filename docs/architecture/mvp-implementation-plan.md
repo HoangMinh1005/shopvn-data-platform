@@ -374,5 +374,6 @@ Stage tiếp theo đã được duyệt / task đầu tiên:
 | PL-004 | 12/11/2026 | Người dùng yêu cầu hoàn thiện S2; triển khai SFTP/marketplace Finance, self-tests và evidence, không tự triển khai S3/Kafka/Superset | Implementation/self-verification PASS; chờ nhóm review đóng stage |
 | PL-005 | 27/11/2026 | Người dùng xác nhận thứ tự S3–S7 và giao thực hiện S3–S6; giữ nguyên KPI, ngoại lệ nguồn và cổng kiểm thử | Đã duyệt thứ tự; S7 không thuộc lượt triển khai |
 | PL-006 | 10/12/2026 | Người dùng giao S7, yêu cầu portal tương tác, kiểm thử chức năng/SLA, chia commit và push, bàn giao hai báo cáo | Được phép thực hiện; chưa phê duyệt ngoại lệ hoặc nghiệm thu độc lập |
+| PL-007 | 10/12/2026 | Tăng quy mô simulator để so số lượng đơn với từng kênh Web/App; nhóm entry points toàn repo theo trách nhiệm, giữ hành vi khi di chuyển; cập nhật README và đưa bản bàn giao lên main | Không đổi KPI nguồn, schema Kafka v1, thứ tự S1–S7 hoặc cổng nghiệm thu SLA |
 
 Nhóm vẫn cần review S2-10 và kết quả S3–S7. Không tự thay business rule version hoặc coi triển khai local là chứng nhận production.
