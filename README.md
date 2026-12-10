@@ -1,6 +1,8 @@
 # ShopVN Data Platform
 
-Dự án phân tích thương mại điện tử với Spark Lakehouse, Iceberg và Kafka mô phỏng. Nghiệp vụ v1.1 đã được duyệt; repository hiện triển khai từng vertical slice, chưa hoàn thành full MVP.
+Dự án phân tích thương mại điện tử với Spark Lakehouse, Iceberg và Kafka mô phỏng. Đã có bản bàn giao MVP local với portal; các điều kiện nghiệm thu cuối và SLA dữ liệu sống còn mở.
+
+Portal chỉ đọc: [http://127.0.0.1:18110](http://127.0.0.1:18110). Trên máy đã dựng stack, cài project editable rồi chạy `.venv/Scripts/python.exe -m shopvn.portal` (Linux: `.venv/bin/python -m shopvn.portal`). Cách khởi động phụ thuộc, demo và xử lý sự cố: [runbook S7](docs/runbooks/stage7-mvp-local.md).
 
 ## Trạng thái hiện tại
 
@@ -13,7 +15,8 @@ Dự án phân tích thương mại điện tử với Spark Lakehouse, Iceberg 
 - Nghiệp vụ hiện hành v1.1 đã chốt: FIN02 net customer amount là KPI Finance chính cho direct; inventory chỉ current stock và actual snapshots từ go-live, chặn June backfill. [Biên bản BR31/BR32](docs/business/decisions/2026-11-11-finance-inventory.md).
 - **S2 — SFTP + Finance marketplace** đã có implementation và self-verification: 85 valid files, 3 missing, 2 checksum mismatch; 63.103 accepted sales lines. Certified marketplace reported net 606.161.750.704 VND là tổng quan sát **partial**, không phải tổng tháng đầy đủ hoặc bank cash. [Runbook S2](docs/runbooks/stage2-marketplace-finance.md).
 - Mốc S2: 122 unit tests và 29 Spark cases (4 base + 15 temporal + 10 marketplace), actual Airflow failure/recovery và 3 SFTP fresh-process replays đã pass. Direct-after-marketplace regression giữ nguyên FIN02. S2 vẫn chờ nhóm review/duyệt đóng stage.
-- Mốc S3–S6 ngày 27/11/2026: Logistics DAG đối soát ngày 30/06 (6.298 đơn), 9 subject marts đã công bố, Kafka/Spark có luồng mô phỏng riêng, Superset có 5 dashboard/16 biểu đồ. Phạm vi test local và ngoại lệ xem [runbook S3–S6](docs/runbooks/stages3-6-local.md). Thứ tự đã được xác nhận; chưa triển khai S7 theo [kế hoạch chính](docs/architecture/mvp-implementation-plan.md).
+- Mốc S3–S6 ngày 27/11/2026: Logistics DAG đối soát ngày 30/06 (6.298 đơn), 9 subject marts đã công bố, Kafka/Spark có luồng mô phỏng riêng, Superset có 5 dashboard/16 biểu đồ. Phạm vi test local và ngoại lệ xem [runbook S3–S6](docs/runbooks/stages3-6-local.md).
+- Mốc S7 ngày 10/12/2026: portal tiếng Việt, hiển thị coverage và SLA riêng, marts bổ sung, diễn tập restore cô lập và workflow CI kiểm tra core. Đọc [báo cáo tóm tắt](docs/reports/s7-mvp-summary.md) và [báo cáo chi tiết](docs/reports/s7-mvp-detailed.md) trước khi dùng số liệu demo để kết luận về production hoặc cam kết SLA.
 
 ## Tài liệu bắt đầu
 

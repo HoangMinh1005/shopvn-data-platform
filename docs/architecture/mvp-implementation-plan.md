@@ -1,20 +1,20 @@
 # Kế hoạch triển khai MVP và checklist kiểm soát thay đổi
 
-Phiên bản kế hoạch: **1.1**, cập nhật **27/11/2026**, ngày/giờ nghiệp vụ theo Asia/Ho_Chi_Minh. Người quản lý kế hoạch: trưởng nhóm; người phê duyệt đổi phạm vi/thứ tự: người dùng đại diện nhóm. Tên thành viên và deadline thực tế chưa được cung cấp.
+Phiên bản kế hoạch: **1.2**, cập nhật **10/12/2026**, ngày/giờ nghiệp vụ theo Asia/Ho_Chi_Minh. Người quản lý kế hoạch: trưởng nhóm; người phê duyệt đổi phạm vi/thứ tự: người dùng đại diện nhóm. Tên thành viên và deadline thực tế chưa được cung cấp.
 
 ## 1. Điểm chốt phải đọc trước khi làm
 
 | Mục | Giá trị hiện hành |
 |---|---|
 | Stage đã có implementation/evidence | S1–S6 trong phạm vi local; xem phạm vi từng stage, không coi tự kiểm thử là nghiệm thu độc lập |
-| Stage đang bàn giao | **S3–S6** theo [runbook](../runbooks/stages3-6-local.md); S3 mới đối soát một ngày, S6 mới kiểm chứng API/SQL |
+| Stage đang bàn giao | **S7 local và portal** theo [runbook S7](../runbooks/stage7-mvp-local.md); xem evidence và các cổng nghiệm thu còn mở |
 | Trạng thái S2 | Code và self-verification đã hoàn tất; không tự nhận đã có review độc lập |
-| Công việc tiếp theo | Review S2-10 và S3–S6; xác nhận phạm vi Logistics/backfill và các giới hạn KPI còn lại trước nghiệm thu |
+| Công việc tiếp theo | Nhóm review S2-10 và S3–S7; xử lý các điều kiện dữ liệu, SLA và restore còn mở trước nghiệm thu |
 | Kafka/simulator | Không thuộc S2; triển khai ở S5 |
 | Quyền triển khai S2 | Người dùng đã yêu cầu “Hãy hoàn thiện S2”; không bao gồm tự mở S3/Kafka/Superset |
-| Trạng thái phê duyệt lộ trình | **Thứ tự S3–S7 đã được xác nhận ngày 27/11/2026; chỉ S3–S6 được yêu cầu triển khai** |
+| Trạng thái phê duyệt lộ trình | **S3–S6 theo PL-005; S7 và portal được giao ngày 10/12/2026 theo PL-006** |
 
-Thứ tự hiện hành được duyệt theo PL-005, không suy diễn từ bản lộ trình lịch sử. Không đổi phạm vi/KPI hoặc coi duyệt thứ tự là duyệt ngoại lệ nghiệp vụ. S7 chưa được giao triển khai.
+Thứ tự hiện hành không đổi. PL-006 bổ sung yêu cầu giao diện local, kiểm chứng và bàn giao; không đổi KPI, không duyệt ngoại lệ nghiệp vụ và không đồng nghĩa đã nghiệm thu độc lập.
 
 Tài liệu này là nguồn duy nhất về **thứ tự stage, phạm vi và checklist tiến độ**. [Yêu cầu gốc](../sources/01_project_requirements.md), [nghiệp vụ v1.1](../business/business-rules-v1.md), [KPI contracts](../business/kpi-contracts-v1.md) và quyết định đã duyệt vẫn quyết định tính đúng nghiệp vụ. Kế hoạch không tự sửa hoặc miễn yêu cầu đề bài.
 
@@ -56,7 +56,7 @@ Các số trên là baseline của một snapshot, không phải hằng số b�
 | S4 | Customer/Marketing + Product/Inventory marts còn thiếu | S1, S2; S3 cho return/logistics liên quan | 9 mart công bố và đối soát local; KPI thiếu nguồn vẫn unavailable | Review và xử lý ngoại lệ |
 | S5 | Simulator + Kafka + Spark Structured Streaming | Batch contracts ổn định sau S2–S4 | Kafka/Spark demo pipeline, restart/replay/conflict đã kiểm thử | Review; load x3 ở S7 |
 | S6 | Superset + dashboard nghiệp vụ | Certified marts; S5 cho trang simulated | 5 dashboard/16 chart qua API, test ACL và export; UX/người xem chưa nghiệm thu | Review trên browser/quyền xem |
-| S7 | Hardening local, nghiệm thu và bàn giao MVP | Các stage thuộc scope được duyệt đã pass | Thứ tự đã duyệt; chưa giao thực hiện | 3–5 ngày công |
+| S7 | Hardening local, kiểm chứng, portal và bàn giao MVP | Evidence S1–S6 và nguồn có thể kiểm tra | Bàn giao local; cổng 100% yêu cầu gốc và SLA còn mở | 3–5 ngày công |
 
 Ước lượng là effort tham khảo, không phải cam kết ngày hoàn thành. Chưa có năng lực máy, lịch thành viên và ngày bảo vệ nên chưa gán deadline lịch. S2–S7 khoảng 20–32 ngày công nếu giữ nguyên scope đề xuất, chưa cộng thời gian chờ duyệt/nguồn/sửa lỗi lớn. Review lại sau khi S2 có số đo thực tế.
 
@@ -270,6 +270,8 @@ Tự kiểm thử 27/11: 5 dashboard/16 chart qua API, lọc ngày FIN02, denied
 
 ### S7 — Hardening local, nghiệm thu và bàn giao MVP
 
+Xem [báo cáo S7](../reports/s7-mvp-detailed.md) cho kết quả thực thi và phạm vi từng mục. Checklist gốc chỉ đánh dấu khi đủ toàn bộ điều kiện; PASS của một bài test con không tự đóng mục.
+
 Mục tiêu là MVP local tái lập được, không tự nâng scope thành hệ thống HA production.
 
 - [ ] S7-01: Dựng từ checkout + secrets cung cấp riêng trên môi trường/volume test; pin image/JAR/package đã kiểm chứng, script bootstrap/deploy và checklist rollback không đụng nguồn thật.
@@ -371,5 +373,6 @@ Stage tiếp theo đã được duyệt / task đầu tiên:
 | PL-003 | 12/11/2026 | Đề xuất S3 API, S4 marts còn thiếu, S5 streaming, S6 BI, S7 nghiệm thu | **Chờ người dùng duyệt thứ tự** |
 | PL-004 | 12/11/2026 | Người dùng yêu cầu hoàn thiện S2; triển khai SFTP/marketplace Finance, self-tests và evidence, không tự triển khai S3/Kafka/Superset | Implementation/self-verification PASS; chờ nhóm review đóng stage |
 | PL-005 | 27/11/2026 | Người dùng xác nhận thứ tự S3–S7 và giao thực hiện S3–S6; giữ nguyên KPI, ngoại lệ nguồn và cổng kiểm thử | Đã duyệt thứ tự; S7 không thuộc lượt triển khai |
+| PL-006 | 10/12/2026 | Người dùng giao S7, yêu cầu portal tương tác, kiểm thử chức năng/SLA, chia commit và push, bàn giao hai báo cáo | Được phép thực hiện; chưa phê duyệt ngoại lệ hoặc nghiệm thu độc lập |
 
-Nhóm vẫn cần review S2-10 và kết quả S3–S6. Không mở S7, không tự thay business rule version.
+Nhóm vẫn cần review S2-10 và kết quả S3–S7. Không tự thay business rule version hoặc coi triển khai local là chứng nhận production.

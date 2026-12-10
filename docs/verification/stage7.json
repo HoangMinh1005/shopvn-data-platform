@@ -1,0 +1,33 @@
+{
+  "date_vn": "2026-12-10",
+  "status": "local_scoped_acceptance_not_full_sla",
+  "unit_tests_passed": 143,
+  "prometheus_rules_valid": 15,
+  "portal": {
+    "browser": "Edge Chromium headless",
+    "viewports": [[1440, 1000], [390, 844]],
+    "uncaught_javascript_errors": 0,
+    "checked": ["all portal tabs on live data", "date and channel", "csv", "pagination", "empty", "503"]
+  },
+  "source_runs": {
+    "failed_direct": {"id": "manual__s7_20261210T132345510896", "seconds": 233.61, "published_snapshot_unchanged": true},
+    "direct_recovery": {"id": "manual__s7_20261210T132739958887", "seconds": 228.47, "delta_vnd": "0.00", "fin02_vnd": "1648602104364.00"},
+    "marketplace": {"id": "manual__s7_20261210T133128437336", "seconds": 71.97, "scope": "June 2026", "verified": 85, "missing": 3, "rejected": 2, "fin05_vnd_partial": "606161750704.00"},
+    "inventory": {"id": "manual__s7_20261210T133240400389", "seconds": 31.41, "rows": 2000, "units": 5053681, "mode": "current"},
+    "logistics": {"id": "manual__s7_20261210T133311804614", "seconds": 486.58, "cohort": "2026-06-07", "requested": 17730, "found": 15065, "not_found": 2665, "transport_failed": 0, "requests": 376, "capture_bytes": 7250744},
+    "subject_marts": {"id": "manual__s7_subject_acceptance", "published": 14, "ratings": 41226, "below_cost_lines": 28798, "observed_eod_date": "2026-11-11", "eod_capture_lag_seconds": 2.153998}
+  },
+  "isolated_core": {
+    "stamp": "dec10a3",
+    "total_seconds": 76.56,
+    "replay_seconds": [11.55, 10.12, 9.72],
+    "each_replay_and_restore": {"rows": 2, "sum": "325.00", "distinct_keys": 2},
+    "schema_evolution": "nullable source_system added to fixture and backfilled by merge",
+    "load_test": [
+      {"rows": 6300, "spark_seconds": 4.66, "trino_seconds": 0.89, "data_files": 2, "process_cumulative_peak_bytes": 659046400},
+      {"rows": 18900, "spark_seconds": 0.46, "trino_seconds": 0.89, "data_files": 2, "process_cumulative_peak_bytes": 692006912}
+    ]
+  },
+  "d_minus_one_sla": {"direct": "missed", "marketplace": "missed", "logistics": "missed"},
+  "retention": {"mode": "review_only", "review_items": 0, "deleted": 0}
+}

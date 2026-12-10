@@ -4,9 +4,13 @@ Ngày thực hiện: 2026-11-11. Core storage spike, direct Finance và Airflow/
 
 Cập nhật sau refactor: [refactor evidence](refactor.json) và [bản đồ code](../architecture/code-structure.md). Các kết quả Airflow hiện đã được chạy lại với package/tầng xử lý mới.
 
+## S7 — Bàn giao MVP local 10/12/2026
+
+[Evidence S7](stage7.json), [báo cáo chi tiết](../reports/s7-mvp-detailed.md), [tóm tắt](../reports/s7-mvp-summary.md), [runbook và demo](../runbooks/stage7-mvp-local.md). Kiểm chứng actual Airflow ba nguồn trong phạm vi công bố, browser portal, DQ/recovery và isolated core replay/load/restore. SLA D−1 cả direct, marketplace, Logistics đang quá hạn; không đánh dấu chấp nhận đầy đủ.
+
 ## S3 đến S6 — Kiểm chứng local ngày 27/11/2026
 
-Xem [evidence tổng hợp](stages3-6.json) và [runbook S3–S6](../runbooks/stages3-6-local.md). Thứ tự S3–S7 được xác nhận theo PL-005; chưa triển khai S7.
+Xem [evidence tổng hợp](stages3-6.json) và [runbook S3–S6](../runbooks/stages3-6-local.md). Đây là mốc lịch sử trước khi PL-006 mở S7.
 
 - **S3 Logistics:** Airflow `manual__s3_recovery_20261127` success và đối soát Trino: toàn bộ 6.298 order direct ngày 30/06, 5.291 found, 1.007 not_found, 0 lỗi transport còn lại. 126 batch thành công, ba lỗi transport và một HTTP 500 đã thử lại. Three-process replay và forced DQ fail giữ nguyên certified snapshot. Chưa backfill cả tháng; OPS07 chưa đủ phê duyệt.
 - **S4 Subject marts:** 9 mart đã được ghi vào Iceberg, query Trino và đối soát FIN02 1.648.602.104.364 VND, product sales/ratings, current stock 5.053.681 và NULL guard. Ba replay candidate cùng snapshot refs/counts không đổi published snapshots. Không đủ lịch sử để publish cohort/velocity/sell-through theo nguồn hiện có; partial marketplace không được xếp hạng như tháng complete.
