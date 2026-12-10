@@ -60,3 +60,7 @@ groups:
         expr: shopvn_logistics_failed == 1 or shopvn_logistics_orders{result="transport_failed"} > 0
         labels: {severity: critical}
         annotations: {summary: 'Logistics workflow or transport failed; do not infer delivery failure'}
+      - alert: ShopVNLogisticsDeadline
+        expr: shopvn_logistics_deadline_missed == 1
+        labels: {severity: critical}
+        annotations: {summary: 'Current D-1 Logistics publication absent by 08:00 Vietnam'}

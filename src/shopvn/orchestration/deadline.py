@@ -25,3 +25,15 @@ def deadline_missed(
         return True
     completed = successful_scheduled_finish.astimezone(VN)
     return completed.date() != local.date() or completed.time() >= time(8)
+
+
+def deadline_status(now, enabled_from, finished):
+    """A failed or manual publication must never be supplied as scheduled success."""
+    local = now.astimezone(VN)
+    if local.date() < enabled_from:
+        return "unavailable"
+    if finished is not None:
+        completed = finished.astimezone(VN)
+        if completed.date() == local.date() and completed.time() < time(8) and completed <= local:
+            return "met"
+    return "missed" if deadline_missed(now, enabled_from, None) else "pending"

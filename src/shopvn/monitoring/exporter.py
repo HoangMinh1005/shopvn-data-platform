@@ -17,7 +17,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 
 from shopvn.contracts.inventory import eod_publication_missing
 from shopvn.orchestration import ops
-from shopvn.orchestration.deadline import deadline_missed
+from shopvn.orchestration.deadline import deadline_missed, deadline_status
 
 HEALTH = Gauge(
     "shopvn_service_up",
@@ -74,6 +74,7 @@ MKT_FILES = Gauge(
 MKT_FAILED = Gauge("shopvn_marketplace_failed", "Latest marketplace workflow failed")
 LOGISTICS_COUNTS = Gauge("shopvn_logistics_orders", "Latest Logistics cohort counts", ["result"])
 LOGISTICS_FAILED = Gauge("shopvn_logistics_failed", "Latest Logistics workflow failed")
+LOGISTICS_DEADLINE = Gauge("shopvn_logistics_deadline_missed", "Current D-1 scheduled Logistics publication missed 08:00 Vietnam")
 MKT_COMPLETE = Gauge(
     "shopvn_marketplace_complete", "Latest requested all-partner coverage complete"
 )
@@ -178,6 +179,9 @@ def poll():
                 logistics = conn.execute(
                     "SELECT * FROM ops.logistics_run ORDER BY started_at DESC LIMIT 1"
                 ).fetchone()
+                logistics_scheduled = conn.execute("""SELECT max(finished_at) t FROM ops.logistics_run
+                    WHERE status='success' AND run_type='scheduled' AND transport_failed=0
+                    AND start_date=end_date AND end_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1""").fetchone()["t"]
                 success = conn.execute(
                     "SELECT max(finished_at) t FROM ops.pipeline_run WHERE status='success'"
                 ).fetchone()["t"]
@@ -214,6 +218,10 @@ def poll():
             HEALTH.labels("platform_postgres").set(1)
             values["platform_postgres"] = True
             now = datetime.now(timezone.utc)
+            monitor_start = date.fromisoformat(os.environ["MONITOR_START_DATE"])
+            sla = {key: deadline_status(now, monitor_start, finish) for key, finish in (
+                ("direct", scheduled), ("marketplace", marketplace_scheduled), ("logistics", logistics_scheduled))}
+            LOGISTICS_DEADLINE.set(sla["logistics"] == "missed")
             MKT_DEADLINE.set(
                 deadline_missed(
                     now, date.fromisoformat(os.environ["MONITOR_START_DATE"]), marketplace_scheduled
@@ -335,6 +343,7 @@ def poll():
                 "last_eod_business_date": last_eod,
                 "marketplace": marketplace,
                 "logistics": logistics,
+                "sla": sla,
                 "open_alerts": alerts,
                 "open_alerts_by_run": alert_runs,
                 "last_poll": now.isoformat(),

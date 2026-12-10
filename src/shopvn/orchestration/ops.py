@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS ops.logistics_run (
  not_found bigint, transport_failed bigint, request_attempts bigint, capture_sha256 text,
  started_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz
 );
+ALTER TABLE ops.logistics_run ADD COLUMN IF NOT EXISTS run_type text;
 """
 
 

@@ -14,6 +14,7 @@ with DAG(
     schedule=CronTriggerTimetable("0 5 * * *", timezone="Asia/Ho_Chi_Minh", run_immediately=False),
     catchup=False, max_active_runs=1, is_paused_upon_creation=True,
     params={"start_date": Param("", type="string"), "end_date": Param("", type="string"),
+            "max_orders": Param(25_000, type="integer", minimum=1, maximum=25_000),
             "force_validation_failure": Param(False, type="boolean")},
     default_args={"retries": 1, "retry_delay": timedelta(seconds=20),
                   "execution_timeout": timedelta(minutes=15), "on_failure_callback": fail},

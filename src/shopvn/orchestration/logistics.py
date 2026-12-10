@@ -22,10 +22,10 @@ def extract(**context):
     end = params["end_date"] or start
     path = folder(key) / "logistics"
     with ops.connection() as conn:
-        conn.execute("""INSERT INTO ops.logistics_run(run_key,dag_run_id,start_date,end_date,status)
-                        VALUES(%s,%s,%s,%s,'running') ON CONFLICT (run_key) DO NOTHING""",
-                     (key, run.run_id, start, end))
-    manifest = json.loads(capture(start, end, path).read_text(encoding="utf-8"))
+        conn.execute("""INSERT INTO ops.logistics_run(run_key,dag_run_id,start_date,end_date,status,run_type)
+                        VALUES(%s,%s,%s,%s,'running',%s) ON CONFLICT (run_key) DO NOTHING""",
+                     (key, run.run_id, start, end, getattr(run.run_type, "value", run.run_type)))
+    manifest = json.loads(capture(start, end, path, max_orders=params["max_orders"]).read_text(encoding="utf-8"))
     counts = manifest["counts"]
     with ops.connection() as conn:
         conn.execute("""UPDATE ops.logistics_run SET requested=%s,found=%s,not_found=%s,
