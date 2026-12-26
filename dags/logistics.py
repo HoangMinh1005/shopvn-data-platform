@@ -4,9 +4,10 @@ from datetime import timedelta
 
 from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
 from airflow.providers.standard.operators.python import PythonOperator
-from airflow.sdk import DAG, Param
+from airflow.sdk import DAG, DeadlineAlert, DeadlineReference, Param, SyncCallback
 from airflow.timetables.trigger import CronTriggerTimetable
 
+from shopvn.orchestration.callbacks import deadline_exceeded
 from shopvn.orchestration.logistics import extract, fail, verify
 
 with DAG(
@@ -18,6 +19,11 @@ with DAG(
             "force_validation_failure": Param(False, type="boolean")},
     default_args={"retries": 1, "retry_delay": timedelta(seconds=20),
                   "execution_timeout": timedelta(minutes=15), "on_failure_callback": fail},
+    deadline=DeadlineAlert(
+        reference=DeadlineReference.DAGRUN_QUEUED_AT,
+        interval=timedelta(minutes=30),
+        callback=SyncCallback(deadline_exceeded),
+    ),
     tags=["shopvn", "logistics", "operations"],
 ) as dag:
     capture_task = PythonOperator(task_id="capture", python_callable=extract)

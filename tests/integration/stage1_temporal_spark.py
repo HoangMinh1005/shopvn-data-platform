@@ -14,7 +14,7 @@ from shopvn.contracts.direct import SCHEMAS
 from shopvn.contracts.inventory import InventoryPolicy
 from shopvn.quality.direct import validate_silver
 from shopvn.quality.temporal import validate_history
-from shopvn.transformations.gold.inventory import persist_policy, publish_stock
+from shopvn.transformations.gold.inventory import publish_stock
 from shopvn.transformations.gold.orders import build_order_fact, enrich_orders
 from shopvn.transformations.gold.sales_lines import build_sales_line_fact
 from shopvn.transformations.gold.temporal import lookup_day_versions, observed_dimension
@@ -250,7 +250,7 @@ class Stage1Tests(unittest.TestCase):
         }
 
     def test_eod_three_replays_and_conflict_preserve_first_capture(self):
-        capture = InventoryPolicy(date(2026, 11, 11)).classify(
+        capture = InventoryPolicy().classify(
             "2026-11-12T00:00:10+07:00", mode="eod"
         )
         current = "shopvn.stage1_tests.current_" + self.identity
@@ -283,7 +283,7 @@ class Stage1Tests(unittest.TestCase):
         self.assertEqual(self.spark.table(daily).agg(F.sum("stock_qty")).first()[0], 150)
 
     def test_late_capture_cannot_create_daily_stock(self):
-        capture = InventoryPolicy(date(2026, 11, 11)).classify(
+        capture = InventoryPolicy().classify(
             "2026-11-12T00:01:00+07:00", mode="eod"
         )
         current = "shopvn.stage1_tests.current_" + self.identity
@@ -300,14 +300,6 @@ class Stage1Tests(unittest.TestCase):
         )
         self.assertFalse(result["eod_published"])
         self.assertFalse(self.spark.catalog.tableExists(daily))
-
-    def test_inventory_policy_is_immutable(self):
-        table = "shopvn.stage1_tests.policy_" + self.identity
-        policy = InventoryPolicy(date(2026, 11, 11))
-        persist_policy(self.spark, policy, T1, self.stage, table)
-        persist_policy(self.spark, policy, T3, self.stage, table)
-        with self.assertRaisesRegex(ValueError, "immutable"):
-            persist_policy(self.spark, InventoryPolicy(date(2026, 11, 10)), T3, self.stage, table)
 
 
 if __name__ == "__main__":

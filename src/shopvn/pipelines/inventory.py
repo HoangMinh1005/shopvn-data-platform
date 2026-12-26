@@ -10,7 +10,7 @@ from shopvn.contracts.direct import SCHEMAS
 from shopvn.contracts.inventory import InventoryPolicy
 from shopvn.quality.temporal import assert_observation_order
 from shopvn.transformations.bronze.direct import load_table
-from shopvn.transformations.gold.inventory import build_current_stock, persist_policy, publish_stock
+from shopvn.transformations.gold.inventory import build_current_stock, publish_stock
 from shopvn.transformations.gold.temporal import observed_dimension
 from shopvn.transformations.silver.direct import materialize, normalize
 
@@ -28,7 +28,7 @@ def run(snapshot_id, *, mode="current", business_date=None, result_path=None):
     ):
         raise ValueError("Inventory publication requires actual source inventory/products")
     observed = manifest["observed_at_utc"]
-    policy = InventoryPolicy.from_env()
+    policy = InventoryPolicy()
     capture = policy.classify(observed, mode=mode, business_date=business_date)
     result_file = paths.result_file(result_path or paths.runtime / "inventory/latest-result.json")
     result_file.parent.mkdir(parents=True, exist_ok=True)
@@ -40,7 +40,6 @@ def run(snapshot_id, *, mode="current", business_date=None, result_path=None):
         lock = acquire_writer_lock(spark)
         for name in ("ops", "bronze", "silver", "gold", "analytics"):
             spark.sql(f"CREATE NAMESPACE IF NOT EXISTS shopvn.{name}")
-        persist_policy(spark, policy, observed, stage)
         bronze = {
             name: load_table(spark, name, SCHEMAS[name], manifest, snapshot_id, paths.landing)
             for name in ("inventory", "products")

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from shopvn.clients.trino import trino_query
-from shopvn.common.time import utc_instant
+from shopvn.common.time import scheduled_business_day
 from shopvn.config import ProjectPaths
 from shopvn.ingestion.postgres import extract
 from shopvn.orchestration import ops
@@ -21,12 +21,7 @@ def initialize(**context):
     key = ops.run_key(dag_run.run_id)
     configured = (dag_run.conf or {}).get("business_date") or context["params"].get("business_date")
     clock = context.get("logical_date") or datetime.now(ZoneInfo("Asia/Ho_Chi_Minh"))
-    business_date = (
-        configured
-        or (
-            utc_instant(clock).astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date() - timedelta(days=1)
-        ).isoformat()
-    )
+    business_date = configured or scheduled_business_day(clock)
     datetime.strptime(business_date, "%Y-%m-%d")
     run_type = getattr(dag_run.run_type, "value", dag_run.run_type)
     ops.record_start(key, context["dag"].dag_id, dag_run.run_id, str(run_type), business_date)

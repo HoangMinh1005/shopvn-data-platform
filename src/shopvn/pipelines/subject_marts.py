@@ -89,7 +89,7 @@ MARTS = {
           WHERE r.rating BETWEEN 1 AND 5 GROUP BY 1,2,3""",
     "mart_loyalty_observed_history": """SELECT to_date(from_utc_timestamp(valid_from,'Asia/Ho_Chi_Minh')) business_date,
           customer_ref,loyalty_tier,valid_from,valid_to,is_current,last_observed_at observation_time,
-          'observed_versions_not_pre_go_live' coverage_status
+          'observed_versions_only' coverage_status
           FROM customers_input WHERE customer_key<>0 AND customer_ref IS NOT NULL""",
     "mart_inventory_availability": """WITH observations AS (
           SELECT to_date(from_utc_timestamp(observed_at,'Asia/Ho_Chi_Minh')) business_date, product_id,

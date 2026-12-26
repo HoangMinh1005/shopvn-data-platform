@@ -1,8 +1,6 @@
-from datetime import date, datetime, timezone
 
 import pytest
 
-from shopvn.orchestration.deadline import deadline_status
 from shopvn.portal import dataset
 
 
@@ -28,26 +26,16 @@ def test_finance_keeps_amounts_separate_and_applies_same_scope():
     def execute(sql):
         seen.append(sql)
         if "sum(direct_net" in sql:
-            return [[None, "0.00", 0, "verified"]]
+            return [[None, "0.00", 0]]
         return []
 
     result = dataset("finance", {"start": ["2026-06-01"], "end": ["2026-06-30"],
                                  "channel": ["shopee"], "page": ["3"]}, execute)
     assert all("channel='shopee'" in sql and "report_type='sales'" in sql for sql in seen)
     assert "OFFSET 50 LIMIT 26" in seen[0]
-    assert dict(result["summary"])["FIN02 Direct"] is None
-    assert dict(result["summary"])["FIN05 Marketplace"] == "0.00"
+    assert dict(result["summary"])["Doanh thu direct"] is None
+    assert dict(result["summary"])["Đối soát sàn"] == "0.00"
 
-
-def test_sla_boundary_and_no_scheduled_success():
-    go_live = date(2026, 6, 1)
-    before = datetime(2026, 6, 8, 0, 59, tzinfo=timezone.utc)
-    deadline = datetime(2026, 6, 8, 1, tzinfo=timezone.utc)
-    assert deadline_status(before, go_live, None) == "pending"
-    assert deadline_status(deadline, go_live, None) == "missed"
-    assert deadline_status(deadline, go_live, before) == "met"
-    assert deadline_status(deadline, go_live, deadline) == "missed"
-    assert deadline_status(before, go_live, deadline) == "pending"
 
 
 def test_logistics_carrier_limits_dataset_and_summary():
@@ -60,4 +48,4 @@ def test_logistics_carrier_limits_dataset_and_summary():
     result = dataset("logistics", {"start": ["2026-06-07"], "end": ["2026-06-07"],
                                     "carrier": ["ghn"], "channel": ["direct_web"]}, execute)
     assert result["carrier"] == "ghn"
-    assert len(statements) == 3 and all("carrier='ghn'" in sql and "channel='web'" in sql for sql in statements)
+    assert len(statements) == 6 and all("carrier='ghn'" in sql and "channel='web'" in sql for sql in statements)

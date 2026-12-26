@@ -1,11 +1,9 @@
 """Airflow Logistics adapters. Capture and publication run separately from Spark analytics."""
 
 import json
-from datetime import timedelta
-from zoneinfo import ZoneInfo
 
 from shopvn.clients.trino import trino_query
-from shopvn.common.time import utc_instant
+from shopvn.common.time import scheduled_business_day
 from shopvn.ingestion.logistics import capture
 from shopvn.orchestration import ops
 from shopvn.orchestration.artifacts import folder
@@ -17,8 +15,7 @@ def extract(**context):
     params = context["params"]
     start = params["start_date"]
     if not start:
-        logical = utc_instant(context.get("logical_date") or run.run_after)
-        start = (logical.astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date() - timedelta(days=1)).isoformat()
+        start = scheduled_business_day(context.get("logical_date") or run.run_after)
     end = params["end_date"] or start
     path = folder(key) / "logistics"
     with ops.connection() as conn:

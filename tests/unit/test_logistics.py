@@ -30,6 +30,14 @@ def test_batch_response_identity_and_allowlist():
         parse_response(dict(reply(), count=2), ["a", "b"])
 
 
+def test_omitted_empty_not_found_is_zero_not_error():
+    # Real API omits not_found when every requested order is found.
+    payload = dict(shipments=[shipment()], count=1)
+    assert parse_response(payload, ["a"])["a"][0] == "success"
+    with pytest.raises(ValueError, match="identity"):
+        parse_response(payload, ["a", "b"])
+
+
 def test_naive_delivery_time_is_never_assumed_utc():
     payload = reply()
     payload["shipments"][0]["actual_delivery_date"] = "2026-07-01T00:30:00"

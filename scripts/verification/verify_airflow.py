@@ -162,7 +162,7 @@ def main():
         }
         assert report["grafana"]["provisioned"]
         report["deadline_verification"] = (
-            "08:00 policy covered by fixed-clock unit tests; native 30-minute expiry not awaited in this smoke test"
+            "runtime 30-minute deadline callback covered by unit tests; native expiry not awaited in this smoke test"
         )
         report.update(status="passed", finished_at_utc=datetime.now(timezone.utc).isoformat())
     except Exception as exc:

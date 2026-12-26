@@ -18,7 +18,7 @@ from shopvn.contracts.inventory import InventoryPolicy, eod_publication_missing
     ],
 )
 def test_eod_window_uses_actual_observation_and_vietnam_midnight(clock, eligible, lag):
-    result = InventoryPolicy(date(2026, 11, 11)).classify(
+    result = InventoryPolicy().classify(
         clock, mode="eod", business_date="2026-11-11"
     )
     assert result["eod_eligible"] is eligible
@@ -29,29 +29,25 @@ def test_eod_window_uses_actual_observation_and_vietnam_midnight(clock, eligible
 
 
 def test_midday_snapshot_is_not_eod():
-    result = InventoryPolicy(date(2026, 11, 11)).classify("2026-11-11T12:00:00+07:00")
+    result = InventoryPolicy().classify("2026-11-11T12:00:00+07:00")
     assert not result["eod_eligible"]
     assert result["capture_lag_seconds"] is None
 
 
-def test_june_backfill_is_blocked_even_when_reading_current_source():
-    with pytest.raises(ValueError, match="before go-live"):
-        InventoryPolicy(date(2026, 11, 11)).classify(
-            "2026-11-12T00:00:10+07:00", mode="eod", business_date="2026-06-30"
-        )
+def test_june_backfill_is_never_eod_even_when_reading_current_source():
+    result = InventoryPolicy().classify(
+        "2026-11-12T00:00:10+07:00", mode="eod", business_date="2026-06-30"
+    )
+    assert result["business_date"] == "2026-06-30"
+    assert not result["eod_eligible"]
+    assert result["snapshot_method"] == "current_observed"
 
 
 def test_current_stock_cannot_be_relabelled_as_yesterday():
     with pytest.raises(ValueError, match="relabelled"):
-        InventoryPolicy(date(2026, 11, 11)).classify(
+        InventoryPolicy().classify(
             "2026-11-12T12:00:00+07:00", business_date="2026-11-11"
         )
-
-
-def test_inventory_configuration_is_required(monkeypatch):
-    monkeypatch.delenv("INVENTORY_GO_LIVE_DATE", raising=False)
-    with pytest.raises(ValueError, match="Configure"):
-        InventoryPolicy.from_env()
 
 
 def test_nine_table_contract_does_not_export_review_free_text():
@@ -79,12 +75,12 @@ def test_observation_clock_subclasses_are_normalized_before_date_arithmetic():
 @pytest.mark.parametrize(
     "clock,last_day,expected",
     [
-        ("2026-11-11T10:00:00+07:00", None, False),
-        ("2026-11-12T00:09:59+07:00", None, False),
-        ("2026-11-12T00:10:00+07:00", None, True),
-        ("2026-11-12T00:10:00+07:00", date(2026, 11, 11), False),
-        ("2026-11-13T00:10:00+07:00", date(2026, 11, 11), True),
+        ("2026-12-21T10:00:00+07:00", None, True),
+        ("2026-12-22T00:09:59+07:00", None, False),
+        ("2026-12-22T00:10:00+07:00", None, True),
+        ("2026-12-22T00:10:00+07:00", date(2026, 12, 21), False),
+        ("2026-12-23T00:10:00+07:00", date(2026, 12, 21), True),
     ],
 )
-def test_eod_monitor_is_independent_and_does_not_accept_current_only(clock, last_day, expected):
-    assert eod_publication_missing(clock, date(2026, 11, 11), last_day) is expected
+def test_eod_monitor_expects_yesterday_after_0010_and_ignores_current_only(clock, last_day, expected):
+    assert eod_publication_missing(clock, last_day) is expected
