@@ -2,7 +2,6 @@
 
 import json
 from copy import deepcopy
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -15,7 +14,6 @@ from shopvn.quality.acceptance import (
     direct_summary,
     marketplace_summary,
     reconstruct_stock,
-    require_observed_inventory_period,
 )
 
 FIXTURE = json.loads((Path(__file__).parents[1] / "fixtures/business_acceptance.json").read_text())
@@ -128,17 +126,6 @@ def test_approved_finance_primary_uses_customer_total_including_shipping():
     primary = result[FIXTURE["policy"]["finance_primary_reference_measure"]]
     assert primary == 300002
     assert primary != result["adjusted_merchandise"]
-
-
-@pytest.mark.parametrize("snapshot_day", [date(2026, 6, 1), date(2026, 6, 30)])
-def test_june_inventory_backfill_is_rejected_by_approved_scope(snapshot_day):
-    with pytest.raises(ValueError, match="BR32"):
-        require_observed_inventory_period(snapshot_day, date(2026, 11, 11))
-
-
-@pytest.mark.parametrize("snapshot_day", [date(2026, 11, 11), date(2026, 11, 12)])
-def test_inventory_period_gate_accepts_go_live_and_later(snapshot_day):
-    require_observed_inventory_period(snapshot_day, date(2026, 11, 11))
 
 
 @pytest.mark.parametrize(

@@ -60,14 +60,11 @@ def main():
     dag_run = api.call("dags/shopvn_inventory_observation/dagRuns/" + inventory["dag_run_id"])
     if dag_run["state"] != "success" or dag_run["run_type"] != "scheduled":
         raise RuntimeError("Require actual scheduled midnight DAG success, not a synthetic clock")
-    policy = trino_query(
-        "SELECT CAST(go_live_date AS VARCHAR),window_seconds,policy_version,CAST(first_observed_at AS VARCHAR) FROM lakehouse.ops.inventory_policy"
-    )
     daily = trino_query(
         "SELECT CAST(snapshot_date AS VARCHAR),count(*),sum(stock_qty),min(capture_lag_seconds),max(capture_lag_seconds),CAST(min(observed_at) AS VARCHAR),CAST(min(snapshot_cutoff_at) AS VARCHAR) FROM lakehouse.gold.fact_inventory_daily_snapshot GROUP BY 1 ORDER BY 1"
     )
-    if any(row[0] < policy[0][0] for row in daily):
-        raise RuntimeError("Inventory history was backfilled before actual go-live")
+    if any(row[3] is not None and float(row[3]) < 0 for row in daily):
+        raise RuntimeError("EOD snapshot recorded before its own cutoff")
     stock = trino_query(
         "SELECT count(*),sum(stock_qty),CAST(max(observed_at) AS VARCHAR) FROM lakehouse.analytics.current_stock"
     )[0]
@@ -116,13 +113,6 @@ def main():
             "recovery": results["finance_airflow"]["recovery"],
         },
         "inventory": {
-            "policy_columns": [
-                "go_live_date",
-                "window_seconds",
-                "policy_version",
-                "first_observed_at",
-            ],
-            "policy": policy,
             "scheduled_dag_run": inventory,
             "current_stock": stock,
             "daily_columns": [

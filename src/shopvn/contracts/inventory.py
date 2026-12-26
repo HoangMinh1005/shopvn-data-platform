@@ -1,6 +1,9 @@
-"""Approved INV-CUTOFF-v1: observed near midnight, never reconstructed historic stock."""
+"""Inventory capture rules (BR32 v1.2, 2026-12-21): current stock stamped with its observation time.
 
-import os
+There is no start-date gate and no reconstructed history. A capture can be labelled as an end-of-day
+snapshot only inside the EOD window of that day, so a late or replayed capture cannot pass as EOD.
+"""
+
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -13,27 +16,15 @@ POLICY_VERSION = "INV-CUTOFF-v1"
 
 @dataclass(frozen=True)
 class InventoryPolicy:
-    go_live_date: date
     window_seconds: int = 60
-
-    @classmethod
-    def from_env(cls):
-        raw = os.getenv("INVENTORY_GO_LIVE_DATE", "")
-        if not raw or raw.startswith("replace-"):
-            raise ValueError("Configure INVENTORY_GO_LIVE_DATE before inventory go-live")
-        return cls(date.fromisoformat(raw))
 
     def classify(self, observed_at, *, mode="current", business_date=None):
         instant = utc_instant(observed_at)
         local = instant.astimezone(VN)
-        if local.date() < self.go_live_date:
-            raise ValueError("Inventory observation is before configured go-live")
         if mode not in {"current", "eod"}:
             raise ValueError("Unknown inventory capture mode")
         day = date.fromisoformat(business_date) if isinstance(business_date, str) else business_date
         day = day or (local.date() - timedelta(days=1) if mode == "eod" else local.date())
-        if day < self.go_live_date:
-            raise ValueError("Inventory history before go-live is blocked (BR32)")
         if mode == "current" and day != local.date():
             raise ValueError("Current stock cannot be relabelled as a different business day")
         cutoff = datetime.combine(day + timedelta(days=1), time.min, VN)
@@ -41,7 +32,6 @@ class InventoryPolicy:
         eligible = mode == "eod" and 0 <= lag < self.window_seconds
         return {
             "policy_version": POLICY_VERSION,
-            "go_live_date": self.go_live_date.isoformat(),
             "mode": mode,
             "business_date": day.isoformat(),
             "observed_at_utc": instant.isoformat(),
@@ -53,9 +43,10 @@ class InventoryPolicy:
         }
 
 
-def eod_publication_missing(now, go_live_date, last_eod_day):
+def eod_publication_missing(now, last_eod_day):
+    """True when yesterday's EOD snapshot is absent after 00:10 Vietnam time."""
     local = utc_instant(now).astimezone(VN)
     expected = local.date() - timedelta(days=1)
-    if expected < go_live_date or local.time() < time(0, 10):
+    if local.time() < time(0, 10):
         return False
     return last_eod_day != expected

@@ -36,7 +36,6 @@ def test_scheduled_inventory_requires_planned_cutoff():
 
 
 def test_delayed_scheduled_inventory_cannot_claim_a_later_days_eod(monkeypatch, tmp_path):
-    monkeypatch.setenv("INVENTORY_GO_LIVE_DATE", "2026-11-11")
     saved = {}
     monkeypatch.setattr(inventory, "save", lambda key, name, value: saved.update({name: value}))
     monkeypatch.setattr(
@@ -58,7 +57,6 @@ def test_delayed_scheduled_inventory_cannot_claim_a_later_days_eod(monkeypatch, 
 
 
 def test_capture_retry_reuses_original_observation_and_publishes_parameters(monkeypatch, tmp_path):
-    monkeypatch.setenv("INVENTORY_GO_LIVE_DATE", "2026-11-11")
     manifest = {"snapshot_id": "0" * 32, "observed_at_utc": "2026-11-11T17:00:10Z"}
     (tmp_path / "inventory-manifest.json").write_text(json.dumps(manifest))
     monkeypatch.setattr(inventory, "folder", lambda key: tmp_path)

@@ -43,7 +43,15 @@ x-airflow: &airflow
     OPS_DB_USER: airflow
     OPS_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Bootstrap Airflow secrets}
     TRINO_URL: http://trino:8080
-    INVENTORY_GO_LIVE_DATE: ${INVENTORY_GO_LIVE_DATE:?Bootstrap inventory go-live}
+    # Optional alert delivery; empty means alerts are stored in ops.alert only (see notify.py).
+    SHOPVN_SLACK_WEBHOOK_URL: ${SHOPVN_SLACK_WEBHOOK_URL:-}
+    SHOPVN_ALERT_SMTP_HOST: ${SHOPVN_ALERT_SMTP_HOST:-}
+    SHOPVN_ALERT_SMTP_PORT: ${SHOPVN_ALERT_SMTP_PORT:-587}
+    SHOPVN_ALERT_SMTP_USER: ${SHOPVN_ALERT_SMTP_USER:-}
+    SHOPVN_ALERT_SMTP_PASSWORD: ${SHOPVN_ALERT_SMTP_PASSWORD:-}
+    SHOPVN_ALERT_EMAIL_FROM: ${SHOPVN_ALERT_EMAIL_FROM:-}
+    SHOPVN_ALERT_EMAIL_TO: ${SHOPVN_ALERT_EMAIL_TO:-}
+    SHOPVN_ALERT_MIN_SEVERITY: ${SHOPVN_ALERT_MIN_SEVERITY:-warning}
     MINIO_HEALTH_URL: http://minio:9000/minio/health/live
     SPARK_LOCAL_IP: 127.0.0.1
     PYSPARK_PYTHON: /usr/local/bin/python

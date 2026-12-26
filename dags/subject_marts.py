@@ -4,9 +4,10 @@ from datetime import timedelta
 
 from airflow.providers.apache.spark.operators.spark_submit import SparkSubmitOperator
 from airflow.providers.standard.operators.python import PythonOperator
-from airflow.sdk import DAG
+from airflow.sdk import DAG, DeadlineAlert, DeadlineReference, SyncCallback
 from airflow.timetables.trigger import CronTriggerTimetable
 
+from shopvn.orchestration.callbacks import deadline_exceeded, task_failed
 from shopvn.orchestration.subject_marts import prepare_folder
 
 with DAG(
@@ -15,7 +16,12 @@ with DAG(
     schedule=CronTriggerTimetable("30 6 * * *", timezone="Asia/Ho_Chi_Minh", run_immediately=False),
     catchup=False, max_active_runs=1, is_paused_upon_creation=False,
     default_args={"owner": "shopvn-data-team", "retries": 1, "retry_delay": timedelta(minutes=5),
-                  "execution_timeout": timedelta(minutes=15)},
+                  "execution_timeout": timedelta(minutes=15), "on_failure_callback": task_failed},
+    deadline=DeadlineAlert(
+        reference=DeadlineReference.DAGRUN_QUEUED_AT,
+        interval=timedelta(minutes=30),
+        callback=SyncCallback(deadline_exceeded),
+    ),
     tags=["shopvn", "subject-marts", "portal"],
 ) as dag:
     prepare = PythonOperator(task_id="prepare", python_callable=prepare_folder)

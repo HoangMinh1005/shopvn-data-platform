@@ -1,4 +1,4 @@
-"""Operational audit in a separate platform database; no source writes or notification sends."""
+"""Operational audit in a separate platform database. Never writes to source systems."""
 
 import hashlib
 import os
@@ -116,13 +116,19 @@ def update_run(key, **values):
 
 
 def alert(key, business_date, kind, message, severity="critical", suffix=""):
+    """Persist an alert; send it once to any configured channel (see orchestration.notify)."""
     identity = hashlib.sha256(f"{key}:{kind}:{suffix}".encode()).hexdigest()
     with connection() as conn:
-        conn.execute(
+        inserted = conn.execute(
             """INSERT INTO ops.alert(alert_key,run_key,business_date,kind,severity,message)
                       VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(alert_key) DO NOTHING""",
             (identity, key, business_date, kind, severity, message),
-        )
+        ).rowcount
+    if inserted == 1:
+        # Only the first insert is delivered, so retries do not repeat the same alert.
+        from shopvn.orchestration import notify
+
+        notify.deliver(kind, severity, str(business_date) if business_date else None, key, message)
 
 
 def finish_success(key):

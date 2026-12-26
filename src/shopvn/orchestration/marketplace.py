@@ -1,10 +1,10 @@
 """Airflow adapters: immutable capture, exact candidate gate, truthful partial coverage."""
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from shopvn.clients.trino import trino_query
-from shopvn.common.time import utc_instant
+from shopvn.common.time import scheduled_business_day
 from shopvn.config import ProjectPaths
 from shopvn.contracts.inventory import VN
 from shopvn.contracts.marketplace import PARTNERS, selection
@@ -22,7 +22,7 @@ def begin(**context):
     kind = getattr(run.run_type, "value", run.run_type)
     conf = run.conf or {}
     logical = context.get("logical_date") or datetime.now(VN)
-    day = (utc_instant(logical).astimezone(VN).date() - timedelta(days=1)).isoformat()
+    day = scheduled_business_day(logical)
     start, end = (
         conf.get("start_date") or day,
         conf.get("end_date") or conf.get("start_date") or day,

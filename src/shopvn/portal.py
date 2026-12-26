@@ -11,13 +11,26 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore, Thread
 from urllib.parse import parse_qs, urlsplit
-from urllib.request import urlopen
 
 from shopvn.clients.trino import trino_query
-from shopvn.config import ProjectPaths
 from shopvn.portal_cache import PortalCache
 
 ASSETS = Path(__file__).resolve().parent / "portal_assets"
+# Ngày đã chạy xong của chiến dịch (ghi bởi runtime/june-run/lib.sh). Biểu đồ xu hướng chỉ hiện đến ngày này.
+AS_OF_FILE = Path(__file__).resolve().parents[2] / "runtime" / "june-run" / "as-of.txt"
+
+
+def as_of_clause(column: str) -> str:
+    """SQL condition limiting a daily column to the last day the campaign finished; empty if no file."""
+    try:
+        text = AS_OF_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        return ""
+    return f" AND {column} <= DATE '{text}'"
+
+
 CHANNELS = ("direct_web", "direct_app", "lazada", "shopee", "tiktok")
 CARRIERS = ("ghn", "ghtk", "unknown")
 AN = "lakehouse.analytics."
@@ -62,6 +75,9 @@ VIEWS = {
     "quality": ("mart_source_anomalies_daily", "business_date", "channel", "TRUE",
                 "business_date,channel,zero_shipping_without_freeship,excess_discount,zero_quantity_lines,data_as_of,published_at",
                 "business_date DESC,channel", "source"),
+    "data-quality": ("mart_commerce_finance_daily", "business_date", "channel", "report_type='sales'",
+                     "business_date,channel,coverage_status,eligible_orders,data_as_of,published_at",
+                     "business_date DESC,channel", "source"),
     "price-watch": ("mart_catalog_price_watch", "business_date", None, "TRUE",
                      "business_date,product_id,product_name,category,base_price,cost_price,is_loss_making_catalog,coverage_status,data_as_of,published_at",
                      "business_date DESC,is_loss_making_catalog DESC NULLS LAST,product_id", "source"),
@@ -77,60 +93,72 @@ VIEWS = {
     "inventory": ("mart_inventory_availability", "business_date", None, "TRUE",
                   "business_date,product_id,stock_qty,days_of_stock,days_of_stock_status,sell_through,sell_through_status,stock_observed_at,published_at",
                   "business_date DESC,stock_qty DESC,product_id", "source"),
+    "streaming": ("lakehouse.simulated_analytics.mart_simulated_orders_daily_dec", "business_date", None, "TRUE",
+                  "business_date,completed_orders,simulated_units,simulated_merchandise_vnd,coverage_status,data_as_of,published_at",
+                  "business_date DESC", "simulation"),
+    "customer-overview": ("mart_customer_spend_daily", "business_date", None, "TRUE",
+                          "business_date,loyalty_tier,count(DISTINCT customer_ref) customers,sum(spend_proxy) spend_proxy",
+                          "business_date DESC,loyalty_tier", "source"),
+    "product-overview": ("mart_product_sales_daily", "business_date", "channel", "TRUE",
+                         "product_id,category,sum(units_sold) units_sold,sum(below_cost_units) below_cost_units,sum(merchandise_amount) merchandise_amount,sum(margin_proxy) margin_proxy",
+                         "below_cost_units DESC,product_id", "source"),
     "eod": ("mart_inventory_eod_daily", "business_date", None, "TRUE",
             "business_date,product_id,warehouse_id,stock_qty,capture_lag_seconds,policy_version,data_as_of,published_at,coverage_status",
             "business_date DESC,product_id,warehouse_id", "source"),
-    "simulated": ("lakehouse.simulated_analytics.mart_simulated_orders_daily", "business_date", None,
-                  "data_origin='simulated'",
-                  "business_date,completed_orders,simulated_units,simulated_merchandise_vnd,data_as_of,published_at",
-                  "business_date DESC", "simulated"),
 }
 SUMMARY = {
-    "finance": f"sum(direct_net_customer_amount),sum(partner_reported_net),sum(eligible_orders),{COVERAGE}",
+    "finance": "sum(direct_net_customer_amount),sum(partner_reported_net),sum(eligible_orders)",
     "settlement": f"sum(partner_reported_net),count(partner_reported_net),{COVERAGE}",
     "discounts": "sum(header_discount_amount),sum(eligible_orders)",
     "logistics": "sum(orders),sum(delivered),sum(terminal),sum(late_n),sum(eta_n),sum(redelivery_n),sum(attempt_n),sum(duration_seconds),sum(duration_n),sum(returned)",
     "inventory": "sum(stock_qty),count(days_of_stock),count(sell_through)",
-    "simulated": "sum(completed_orders),sum(simulated_units),sum(simulated_merchandise_vnd)",
+    "streaming": "sum(completed_orders),sum(simulated_units),sum(simulated_merchandise_vnd)",
+    "customer-overview": "count(DISTINCT customer_ref),sum(spend_proxy),sum(eligible_orders)",
+    "product-overview": ("sum(units_sold),sum(merchandise_amount),100*sum(below_cost_lines)/nullif(sum(cost_observed_lines),0),"
+                         "count(DISTINCT CASE WHEN below_cost_lines > 0 THEN product_id END)"),
+    "data-quality": "count_if(coverage_status='missing'),count_if(coverage_status='checksum_mismatch'),count_if(coverage_status='verified'),count_if(coverage_status='verified_snapshot')",
 }
 LABELS = {
-    "finance": ("FIN02 Direct", "FIN05 Marketplace", "Đơn đủ điều kiện", "Độ phủ"),
-    "settlement": ("Net dự kiến", "Số phạm vi có dữ liệu", "Độ phủ"),
-    "discounts": ("Giảm giá trên đơn · VND", "Đơn đủ điều kiện"),
-    "logistics": ("Đơn trong phạm vi", "Giao thành công", "Shipment đã kết thúc", "Trễ ETA", "Có ETA hợp lệ",
-                  "Phải giao lại", "Có số lần giao", "Tổng thời gian giao (giây)", "Có thời gian hợp lệ", "Shipment hoàn về"),
-    "inventory": ("Tồn tại lần quan sát", "Sản phẩm có days-of-stock", "Sản phẩm có sell-through"),
-    "simulated": ("Đơn mô phỏng hoàn tất", "Sản lượng mô phỏng", "Tiền hàng mô phỏng"),
+    "finance": ("Doanh thu direct", "Đối soát sàn", "Số đơn"),
+    "settlement": ("Đối soát dự kiến", "Số ngày có dữ liệu", "Đầy đủ dữ liệu"),
+    "discounts": ("Giảm giá trên đơn (₫)", "Số đơn"),
+    "logistics": ("Đơn trong kỳ", "Giao thành công", "Đơn đã kết thúc giao", "Giao trễ", "Có ngày dự kiến",
+                  "Phải giao lại", "Có số lần giao", "Tổng thời gian giao (giây)", "Có thời gian hợp lệ", "Đơn hoàn về"),
+    "inventory": ("Lần ghi nhận tồn", "Sản phẩm có dự báo tồn", "Sản phẩm có tỷ lệ bán ra"),
+    "data-quality": ("Thiếu file", "File không khớp", "Đã xác minh", "Đã đối soát"),
+    "streaming": ("Đơn hoàn tất", "Sản lượng", "Tiền hàng (₫)"),
+    "customer-overview": ("Khách có đơn", "Chi tiêu ước tính (₫)", "Số đơn đủ điều kiện", "Top 10% khách chiếm (%) chi tiêu"),
+    "product-overview": ("Sản lượng", "Tiền hàng (₫)", "Dòng bán dưới giá vốn (%)", "Sản phẩm có dòng bán dưới giá vốn"),
+}
+# Daily trend series per page: (clock column, ((measure column, label), ...)). Measures are summed per day.
+TRENDS = {
+    "finance": ("business_date", (("direct_net_customer_amount", "Doanh thu direct (sau hoàn tiền)"),
+                                  ("partner_reported_net", "Đối soát sàn (sàn báo cáo)"))),
+    "streaming": ("business_date", (("completed_orders", "Đơn đã giao"),)),
+    "customer-overview": ("business_date", (("spend_proxy", "Chi tiêu ước tính (₫)"),)),
+    "product-overview": ("business_date", (("merchandise_amount", "Tiền hàng (₫)"),)),
+    "logistics": ("order_date", (("ghn", "GHN (%)"), ("ghtk", "GHTK (%)"))),
+    "discounts": ("business_date", (("header_discount_amount", "Giảm giá trên đơn"),)),
+    "campaigns": ("business_date", (("eligible_orders", "Số đơn"),
+                                    ("header_discount_amount", "Giảm giá trên đơn"))),
+    "spend-daily": ("business_date", (("eligible_orders", "Số đơn"),)),
+    "quality": ("business_date", (("zero_shipping_without_freeship", "Phí vận chuyển 0 đồng, không miễn phí"),
+                                  ("excess_discount", "Giảm giá vượt mức"),
+                                  ("zero_quantity_lines", "Dòng số lượng 0"))),
 }
 GATE = BoundedSemaphore(4)
 WARM_GATE = BoundedSemaphore(2)
 PARTS = ThreadPoolExecutor(max_workers=6, thread_name_prefix="portal-query")
 REVALIDATION = ThreadPoolExecutor(max_workers=2, thread_name_prefix="portal-revalidation")
 CACHE = PortalCache()
+LIVE_TTL = 5  # seconds; streaming snapshots older than this are reloaded on the next poll
 LOG = logging.getLogger(__name__)
-PRIMARY = ("finance", "logistics", "customers", "products", "inventory", "simulated", "ops")
+PRIMARY = ("finance", "data-quality", "logistics", "customers", "products", "inventory")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 
 
 def query(sql):
     return trino_query(sql, user="superset_reader", poll_interval=0.025, timeout=8)
-
-
-def stream_quality():
-    """Latest pipeline counters: cumulative, not scoped to the sales filter."""
-    path = ProjectPaths.from_env().runtime / "streaming/orders-v1/metrics.json"
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        fields = ("offsets", "accepted", "duplicates", "rejections", "conflict_ids")
-        if not all(type(raw.get(key)) is int and raw[key] >= 0 for key in fields):
-            return None
-        if raw["offsets"] != raw["accepted"] + raw["duplicates"] + raw["rejections"]:
-            return None
-        return {key: raw[key] for key in fields} | {
-            "observed_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
-        }
-    except (OSError, ValueError, AttributeError):
-        return None
 
 
 def one(params, key, default=None):
@@ -142,34 +170,34 @@ def one(params, key, default=None):
 
 def day(value):
     if not isinstance(value, str) or not ISO_DATE.fullmatch(value):
-        raise ValueError("Ngày phải có định dạng YYYY-MM-DD.")
+        raise ValueError("Ngày không hợp lệ.")
     return date.fromisoformat(value)
 
 
 def dataset(name, params, execute=query):
     if name not in VIEWS:
-        raise ValueError("Trang dữ liệu không hợp lệ.")
+        raise ValueError("Không tìm thấy báo cáo này.")
     if set(params) - {"start", "end", "channel", "carrier", "page"}:
-        raise ValueError("Bộ lọc không được hỗ trợ.")
+        raise ValueError("Bộ lọc không áp dụng cho báo cáo này.")
     table, clock, group, guard, columns, order, origin = VIEWS[name]
     table = table if table.startswith("lakehouse.") else AN + table
     channel = one(params, "channel", "all")
     if channel not in ("all", *CHANNELS):
         raise ValueError("Kênh bán không hợp lệ.")
     if group is None and channel != "all":
-        raise ValueError("Trang này không hỗ trợ lọc kênh.")
+        raise ValueError("Báo cáo này không lọc theo kênh.")
     carrier = one(params, "carrier", "all")
     if carrier not in ("all", *CARRIERS) or (name != "logistics" and carrier != "all"):
         raise ValueError("Đơn vị vận chuyển không hợp lệ cho báo cáo này.")
     page = int(one(params, "page", "1"))
     if not 1 <= page <= 2000:
-        raise ValueError("Trang ngoài giới hạn.")
+        raise ValueError("Số trang vượt giới hạn.")
     start, end = one(params, "start"), one(params, "end")
     if start is None and end is None:
         bounds = execute(f"SELECT min({clock}),max({clock}) FROM {table} WHERE {guard}")[0]
         if bounds[1] is not None:
             end = day(bounds[1])
-            start = max(day(bounds[0]), end - timedelta(days=30 if name == "simulated" else 29))
+            start = max(day(bounds[0]), end - timedelta(days=29))
             if name == "inventory":
                 start = end
         else:
@@ -177,20 +205,24 @@ def dataset(name, params, execute=query):
     else:
         start, end = day(start), day(end)
     if not 0 <= (end - start).days <= 366:
-        raise ValueError("Khoảng thời gian phải hợp lệ và không vượt 367 ngày.")
+        raise ValueError("Khoảng ngày không hợp lệ hoặc vượt 367 ngày.")
     if name == "inventory" and start != end:
-        raise ValueError("Tồn hiện tại chỉ xem một ngày quan sát, không cộng qua ngày.")
+        raise ValueError("Tồn kho chỉ xem theo một ngày, không cộng qua các ngày.")
     where = f"{guard} AND {clock} BETWEEN DATE '{start}' AND DATE '{end}'"
     if channel != "all":
         value = channel.removeprefix("direct_") if name in {"logistics", "campaigns", "quality", "ratings", "discounts"} else channel
         where += f" AND {group}='{value}'"
     if carrier != "all":
         where += f" AND carrier='{carrier}'"
-    group_by = {"cohorts": "GROUP BY business_date",
+    group_by = {"customer-overview": "GROUP BY business_date,loyalty_tier",
+                "product-overview": "GROUP BY product_id,category",
+                "cohorts": "GROUP BY business_date",
                 "spend-daily": "GROUP BY business_date",
                 "spend-monthly": "GROUP BY business_date",
                 "loyalty": "GROUP BY business_date,loyalty_tier,customer_dimension_match_basis"}.get(name, "")
     heading = {
+        "customer-overview": "business_date,loyalty_tier,customers,spend_proxy",
+        "product-overview": "product_id,category,units_sold,below_cost_units,merchandise_amount,margin_proxy",
         "cohorts": "business_date,customers,repeat_denominator,repeat_count,inactive_denominator,inactive_count,observed_through,data_as_of,published_at",
         "loyalty": "business_date,loyalty_tier,customer_dimension_match_basis,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
         "spend-daily": "business_date,customers,eligible_orders,avg_spend_proxy,data_as_of,published_at",
@@ -199,10 +231,44 @@ def dataset(name, params, execute=query):
     statements = {"rows": f"SELECT {columns} FROM {table} WHERE {where} {group_by} ORDER BY {order} OFFSET {(page-1)*25} LIMIT 26"}
     if name in SUMMARY:
         statements["summary"] = f"SELECT {SUMMARY[name]} FROM {table} WHERE {where}"
+    if name in TRENDS and TRENDS[name][0] == clock:
+        measures = TRENDS[name][1]
+        statements["trend"] = (f"SELECT {clock}," + ",".join(f"sum({column})" for column, _ in measures) +
+                               f" FROM {table} WHERE {where} GROUP BY {clock} ORDER BY {clock}")
     if name == "finance":
         # Compare merchandise only. Direct net and marketplace net are different measures.
         statements["chart"] = (f"SELECT channel,sum(comparable_merchandise),count(comparable_merchandise),count(*) "
                                f"FROM {table} WHERE {where} GROUP BY channel ORDER BY channel")
+        # Daily trend, two separate measures (never summed together): direct FIN02 and marketplace FIN05.
+        statements["trend"] = (f"SELECT business_date,sum(direct_net_customer_amount),sum(partner_reported_net) "
+                               f"FROM {table} WHERE {where}{as_of_clause('business_date')} "
+                               "GROUP BY business_date ORDER BY business_date")
+    if name == "streaming":
+        # Kafka pipeline stage counts across the whole streaming run (not filtered by date).
+        statements["flow"] = ("SELECT kafka_offsets,accepted_events,rejected_events,duplicate_events,completed_orders "
+                              "FROM lakehouse.simulated_analytics.stream_flow_run_dec ORDER BY published_at DESC LIMIT 1")
+    if name == "customer-overview":
+        statements["group"] = ("SELECT loyalty_tier,sum(spend_proxy),count(DISTINCT customer_ref),count(DISTINCT customer_ref) "
+                               f"FROM {table} WHERE {where} GROUP BY loyalty_tier ORDER BY sum(spend_proxy) DESC")
+        statements["concentration"] = (
+            "SELECT 100*sum(CASE WHEN r <= n*0.1 THEN s END)/nullif(sum(s),0) FROM ("
+            f"SELECT s, row_number() OVER (ORDER BY s DESC) r, count(*) OVER () n FROM (SELECT customer_ref, sum(spend_proxy) s "
+            f"FROM {table} WHERE {where} GROUP BY customer_ref))")
+    if name == "logistics":
+        # Delivery success by carrier per day (share of finished shipments), and failure reasons.
+        rate = "sum(CASE WHEN carrier='{c}' THEN delivered END)*100.0/nullif(sum(CASE WHEN carrier='{c}' THEN terminal END),0)"
+        statements["trend"] = (f"SELECT order_date,{rate.format(c='ghn')},{rate.format(c='ghtk')} "
+                               f"FROM {table} WHERE {where} GROUP BY order_date ORDER BY order_date")
+        statements["carriers"] = (f"SELECT carrier,sum(delivered)*100.0/nullif(sum(terminal),0),sum(terminal),sum(delivered) "
+                                  f"FROM {table} WHERE {where} AND carrier IN ('ghn','ghtk') GROUP BY carrier ORDER BY carrier")
+        statements["reasons"] = (f"SELECT failure_reason,sum(orders) FROM {table} WHERE {where} "
+                                 "AND failure_reason IS NOT NULL AND failure_reason <> 'not_applicable' GROUP BY failure_reason ORDER BY sum(orders) DESC")
+    if name == "finance":
+        statements["partner"] = (f"SELECT channel,sum(partner_reported_net),count(partner_reported_net),count(*) FROM {table} "
+                                 f"WHERE {where} AND channel IN ('shopee','lazada','tiktok') GROUP BY channel ORDER BY sum(partner_reported_net) DESC")
+    if name == "product-overview":
+        statements["group"] = ("SELECT category,sum(merchandise_amount),count(DISTINCT product_id),count(DISTINCT product_id) "
+                               f"FROM {table} WHERE {where} GROUP BY category ORDER BY sum(merchandise_amount) DESC")
     if name in {"products", "product-sales", "logistics"}:
         flags = ",".join(f"'{status}'" for status in PARTIAL)
         statements["coverage"] = (f"SELECT DISTINCT coverage_status FROM {table} WHERE {where} "
@@ -210,31 +276,21 @@ def dataset(name, params, execute=query):
     results = (dict(zip(statements, PARTS.map(execute, statements.values()), strict=True)) if execute is query
                else {key: execute(sql) for key, sql in statements.items()})
     rows = results["rows"]
-    values = results["summary"][0] if "summary" in results else []
+    values = list(results["summary"][0]) if "summary" in results else []
+    if "concentration" in results:
+        values.append(results["concentration"][0][0])
+    flow = []
+    if "flow" in results:
+        read, silver, rejected, duplicate, orders = (int(x or 0) for x in results["flow"][0])
+        flow = [["Sự kiện nhận vào", read], ["Bản lặp đã loại", duplicate],
+                ["Sự kiện bị từ chối", rejected], ["Sự kiện hợp lệ", silver],
+                ["Đơn hoàn tất", orders]]
     return dict(view=name, origin=origin, start=str(start), end=str(end), channel=channel, carrier=carrier,
                 channel_filter=group is not None, page=page, columns=heading.split(","), rows=rows[:25],
                 has_next=len(rows) > 25, summary=list(zip(LABELS.get(name, ()), values, strict=True)),
-                chart=results.get("chart", []), coverage=[row[0] for row in results.get("coverage", [])])
-
-
-def operations_status():
-    base = os.getenv("SHOPVN_MONITOR_URL", "http://127.0.0.1:19108")
-    with urlopen(base + "/api/status", timeout=1.5) as response:
-        raw = json.load(response)
-    services = raw.get("services", {})
-    now = datetime.now(timezone.utc)
-    heartbeat = raw.get("last_poll")
-    stale = not heartbeat or (now - datetime.fromisoformat(heartbeat)).total_seconds() > 60
-    fields = {
-        "latest_run": ("dag_run_id", "status", "business_date", "finished_at", "amount_delta", "source_max_date"),
-        "logistics": ("dag_run_id", "status", "start_date", "end_date", "requested", "found", "not_found", "transport_failed", "finished_at"),
-        "marketplace": ("dag_run_id", "status", "start_date", "end_date", "expected_files", "verified_files", "missing_files", "rejected_files", "finished_at"),
-        "inventory": ("dag_run_id", "status", "business_date", "finished_at", "eod_eligible"),
-    }
-    runs = {name: {k: raw[name].get(k) for k in keys} for name, keys in fields.items() if raw.get(name)}
-    return {"stale": bool(stale), "last_poll": heartbeat, "services": services, "runs": runs,
-            "alerts": raw.get("open_alerts", []), "last_eod": raw.get("last_eod_business_date"),
-            "sla": raw.get("sla", {})}
+                chart=results.get("group") or results.get("chart", []), trend=results.get("trend", []), flow=flow,
+                partner=results.get("partner", []), reasons=results.get("reasons", []), carriers=results.get("carriers", []),
+                trend_labels=[label for _, label in TRENDS.get(name, ("", ()))[1]], coverage=[row[0] for row in results.get("coverage", [])])
 
 
 def cached_view(name, params, *, refresh=False):
@@ -251,15 +307,18 @@ def cached_view(name, params, *, refresh=False):
         finally:
             slots.release()
 
-    return CACHE.get(key, load, refresh=refresh, enqueue=None if refresh else REVALIDATION.submit)
+    # The streaming page is polled by the browser: keep its snapshot short-lived and reload it inline,
+    # so each poll returns the newest batch instead of the previous one with a "stale" warning.
+    live = name == "streaming"
+    enqueue = None if refresh or live else REVALIDATION.submit
+    return CACHE.get(key, load, refresh=refresh, enqueue=enqueue, ttl=LIVE_TTL if live else None)
 
 
 def warm_views():
     names = (*PRIMARY, *(name for name in VIEWS if name not in PRIMARY))
 
     def warm(name):
-        # Ops stays live with its separate heartbeat check; do not TTL-cache it.
-        if name == "ops" or CACHE.age((name, ())) < 95:
+        if CACHE.age((name, ())) < 95:
             return
         try:
             cached_view(name, {}, refresh=True)
@@ -294,9 +353,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
-            return self.json(403, {"error": "Ứng dụng chỉ phục vụ máy local."})
+            return self.json(403, {"error": "Chỉ truy cập được từ mạng nội bộ."})
         if len(self.path) > 1000:
-            return self.json(414, {"error": "URL vượt giới hạn."})
+            return self.json(414, {"error": "Đường dẫn quá dài."})
         url = urlsplit(self.path)
         resources = {"/": ("index.html", "text/html"), "/app.css": ("app.css", "text/css"),
                      "/app.js": ("app.js", "text/javascript")}
@@ -305,26 +364,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.deliver(200, (ASSETS / filename).read_bytes(), mime + "; charset=utf-8")
         if url.path == "/health":
             return self.json(200, {"status": "up", "scope": "http_process_only"})
-        if url.path != "/api/ops" and not url.path.startswith("/api/view/"):
+        if not url.path.startswith("/api/view/"):
             return self.json(404, {"error": "Không tìm thấy chức năng."})
         try:
-            if url.path == "/api/ops":
-                return self.json(200, operations_status())
             name = url.path.rsplit("/", 1)[1]
             params = parse_qs(url.query, keep_blank_values=True, max_num_fields=8)
             entry, state = cached_view(name, params)
             result = {**entry.value, "cache": {"stale": state == "stale",
                       "loaded_at": datetime.fromtimestamp(entry.loaded_unix, timezone.utc).isoformat()}}
-            if name == "simulated":
-                result["stream_quality"] = stream_quality()
             return self.json(200, result, cache_status=state)
         except ValueError as exc:
             return self.json(400, {"error": str(exc)})
         except (OSError, RuntimeError, KeyError):
-            return self.json(503, {"error": "Không đọc được dữ liệu đã công bố. Kiểm tra Trino hoặc bộ giám sát rồi thử lại."})
+            return self.json(503, {"error": "Chưa tải được dữ liệu. Vui lòng thử lại sau ít phút."})
 
     def do_POST(self):
-        return self.json(405, {"error": "Giao diện phân tích chỉ đọc."})
+        return self.json(405, {"error": "Báo cáo chỉ đọc."})
 
     def log_message(self, format, *args):
         return

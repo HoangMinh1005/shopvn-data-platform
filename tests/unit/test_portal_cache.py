@@ -20,6 +20,16 @@ def test_cache_revalidates_while_serving_expired_entry():
     assert cache.get("key", lambda: pytest.fail("fresh"))[0].value["v"] == 2
 
 
+def test_cache_accepts_shorter_ttl_for_live_views():
+    now = [0]
+    cache = PortalCache(ttl=120, max_stale=300, clock=lambda: now[0])
+    cache.get("live", lambda: {"v": 1})
+    now[0] = 6
+    entry, state = cache.get("live", lambda: {"v": 2}, ttl=5)
+    assert (entry.value["v"], state) == (2, "miss")
+    assert cache.get("live", lambda: pytest.fail("within default ttl"))[1] == "hit"
+
+
 def test_cache_error_cannot_extend_stale_lifetime():
     now = [0]
     cache = PortalCache(ttl=10, max_stale=20, clock=lambda: now[0])

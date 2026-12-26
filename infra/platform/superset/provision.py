@@ -9,6 +9,9 @@ from assets import DASHBOARDS
 from superset import db
 from superset.app import create_app
 
+TIMESERIES = {"line": "echarts_timeseries_line", "bar": "echarts_timeseries_bar",
+              "area": "echarts_area", "smooth": "echarts_timeseries_smooth"}
+
 
 def create_assets(app):
     from superset.connectors.sqla.models import SqlaTable
@@ -61,20 +64,44 @@ def create_assets(app):
             dataset.main_dttm_col = next((x for x in ("business_date", "order_date", "report_date") if x in spec["dims"]), None)
             metrics = [dict(expressionType="SQL", sqlExpression=sql, label=label, hasCustomLabel=True)
                        for label, sql in spec["metrics"]]
-            args = {"datasource": f"{dataset.id}__table", "viz_type": "table", "query_mode": "aggregate" if metrics else "raw",
-                    "groupby": spec["dims"] if metrics else [], "all_columns": [] if metrics else spec["dims"],
-                    "metrics": metrics, "adhoc_filters": [], "row_limit": 200, "time_range": "No filter",
-                    "server_page_length": 15, "allow_render_html": False}
-            query = {"time_range": "No filter", "granularity": dataset.main_dttm_col, "columns": spec["dims"],
-                     "metrics": metrics, "filters": [], "row_limit": 200,
-                     "orderby": [[spec["dims"][0], True]] if spec["dims"] else []}
+            kind = spec["kind"] or ("bar" if metrics and dataset.main_dttm_col else "table")
+            dttm = dataset.main_dttm_col
+            group_cols = [spec["group"]] if spec["group"] else []
+            common = {"datasource": f"{dataset.id}__table", "adhoc_filters": [], "time_range": "No filter"}
+            if kind in TIMESERIES and metrics and dttm:
+                viz = TIMESERIES[kind]
+                args = {**common, "viz_type": viz, "x_axis": dttm, "granularity_sqla": dttm, "time_grain_sqla": "P1D",
+                        "metrics": metrics, "groupby": group_cols, "row_limit": 500, "order_desc": True,
+                        "x_axis_sort_asc": True, "show_legend": True, "rich_tooltip": True, "orientation": "vertical",
+                        "stack": False, "show_value": False, "zoomable": False, "markerEnabled": False,
+                        "color_scheme": "supersetColors"}
+                columns = [{"timeGrain": "P1D", "columnType": "BASE_AXIS", "sqlExpression": dttm, "label": dttm,
+                            "expressionType": "SQL"}, *group_cols]
+                query = {"columns": columns, "metrics": metrics, "filters": [], "row_limit": 500,
+                         "granularity": dttm, "time_range": "No filter", "is_timeseries": True}
+            elif kind == "pie" and metrics and group_cols:
+                viz = "pie"
+                args = {**common, "viz_type": viz, "metric": metrics[0], "metrics": metrics[:1], "groupby": group_cols,
+                        "row_limit": 20, "sort_by_metric": True, "donut": True, "show_labels": True,
+                        "label_type": "key_percent", "number_format": "SMART_NUMBER", "color_scheme": "supersetColors"}
+                query = {"columns": group_cols, "metrics": metrics[:1], "filters": [], "row_limit": 20,
+                         "time_range": "No filter", "orderby": [[metrics[0], False]]}
+            else:
+                viz = "table"
+                args = {"datasource": f"{dataset.id}__table", "viz_type": "table", "query_mode": "aggregate" if metrics else "raw",
+                        "groupby": spec["dims"] if metrics else [], "all_columns": [] if metrics else spec["dims"],
+                        "metrics": metrics, "adhoc_filters": [], "row_limit": 200, "time_range": "No filter",
+                        "server_page_length": 15, "allow_render_html": False}
+                query = {"time_range": "No filter", "granularity": dttm, "columns": spec["dims"],
+                         "metrics": metrics, "filters": [], "row_limit": 200,
+                         "orderby": [[spec["dims"][0], True]] if spec["dims"] else []}
             query_context = {"datasource": {"id": dataset.id, "type": "table"}, "force": False,
                              "queries": [query], "result_format": "json", "result_type": "full"}
             chart = db.session.query(Slice).filter_by(slice_name=spec["title"], datasource_id=dataset.id).one_or_none()
             if chart is None:
-                chart = Slice(slice_name=spec["title"], datasource_id=dataset.id, datasource_type="table",
-                              viz_type="table", owners=[adm])
+                chart = Slice(slice_name=spec["title"], datasource_id=dataset.id, datasource_type="table", owners=[adm])
                 db.session.add(chart)
+            chart.viz_type = viz
             chart.params = json.dumps(args, ensure_ascii=False)
             chart.query_context = json.dumps(query_context, ensure_ascii=False)
             db.session.flush()

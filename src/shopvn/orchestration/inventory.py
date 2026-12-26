@@ -44,7 +44,7 @@ def capture(**context):
     else:
         manifest = json.loads(extract(tables=("inventory", "products")).read_text(encoding="utf-8"))
         save(key, "inventory-manifest.json", manifest)
-    classified = InventoryPolicy.from_env().classify(
+    classified = InventoryPolicy().classify(
         manifest["observed_at_utc"], mode=state["mode"], business_date=state["business_date"]
     )
     state.update(

@@ -3,22 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ShopVN | Data Platform</title>
+  <title>ShopVN · Báo cáo nội bộ</title>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Đến nội dung chính</a>
   <aside class="sidebar">
-    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 4 14 4 14 0V6M5 12v6c0 4 14 4 14 0v-6"/></svg></span><div>ShopVN<small>Data Platform</small></div></div>
+    <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 4 14 4 14 0V6M5 12v6c0 4 14 4 14 0v-6"/></svg></span><div>ShopVN<small>Báo cáo nội bộ</small></div></div>
     <nav aria-label="Phân hệ" id="nav"></nav>
-    <div class="sidebar-foot"><span>Không gian làm việc</span><small>Máy local · Chỉ đọc</small></div>
+    <div class="sidebar-foot"><span>Chỉ đọc</span><small>Giờ Việt Nam</small></div>
   </aside>
   <main id="main">
-    <header class="top"><p>Không gian phân tích <span aria-hidden="true">/</span> <strong id="kicker">Tài chính</strong></p><span id="origin" class="pill">Dữ liệu nguồn</span></header>
+    <header class="top"><p>ShopVN <span aria-hidden="true">/</span> <strong id="kicker">Tài chính</strong></p><span id="origin" class="pill">Dữ liệu đã công bố</span></header>
     <section class="intro">
       <h1 id="title">Hiệu quả bán hàng</h1>
       <p id="description"></p>
+      
     </section>
     <div id="subnav" class="subnav" aria-label="Báo cáo"></div>
     <form id="filters" class="filters">
@@ -29,33 +30,37 @@
         <option value="direct_app">Ứng dụng</option><option value="lazada">Lazada</option>
         <option value="shopee">Shopee</option><option value="tiktok">TikTok</option>
       </select></label>
+      <label id="grain-field" hidden>Gộp theo<select id="grain">
+        <option value="day">Ngày</option><option value="week">Tuần</option><option value="month">Tháng</option>
+      </select></label>
       <label id="carrier-field" hidden>Đơn vị vận chuyển<select id="carrier">
         <option value="all">Tất cả</option><option value="ghn">GHN</option><option value="ghtk">GHTK</option><option value="unknown">Không xác định</option>
       </select></label>
       <button class="primary" type="submit">Áp dụng</button>
-      <button id="reset" type="button">Kỳ có dữ liệu</button>
     </form>
     <p id="message" role="status" aria-live="polite" hidden></p>
     <div id="cards" class="cards"></div>
+    <p id="updated" class="updated" hidden></p>
     <details id="scope" class="scope" hidden>
       <summary><span id="scope-status"></span><span class="scope-hint">Phạm vi và dấu thời gian</span></summary>
-      <div id="scope-details"></div>
+      <p id="question" class="question"></p><div id="scope-details"></div>
     </details>
+    <section id="trend" class="trend-section" hidden aria-label="Xu hướng theo ngày"></section>
     <div id="workspace" class="workspace">
-    <section id="detail" class="detail" hidden>
-      <div class="detail-top"><div><h2 id="detail-title">Chi tiết báo cáo</h2><p id="range"></p></div>
-        <div class="table-actions"><button id="toggle-columns" type="button" aria-expanded="false">Thêm cột</button>
-        <button id="download" type="button">Tải CSV</button></div></div>
-      <div class="table-wrap" tabindex="0" aria-label="Bảng dữ liệu có thể cuộn">
-        <table><thead id="headers"></thead><tbody id="rows"></tbody></table>
-      </div>
-      <div class="pagination"><button type="button" id="prev">Trang trước</button><span id="page"></span><button type="button" id="next">Trang sau</button></div>
-    </section>
       <section id="chart" class="chart" hidden aria-label="Biểu đồ báo cáo"></section>
+      <section id="chart2" class="chart" hidden aria-label="Biểu đồ phụ"></section>
+      <details id="detail" class="detail" hidden>
+        <summary>Bảng dữ liệu chi tiết</summary>
+        <div class="detail-top"><div><h2 id="detail-title">Chi tiết báo cáo</h2><p id="range"></p></div>
+          <div class="table-actions"><button id="toggle-columns" type="button" aria-expanded="false">Thêm cột</button>
+          <button id="download" type="button">Tải CSV</button></div></div>
+        <div class="table-wrap" tabindex="0" aria-label="Bảng dữ liệu có thể cuộn">
+          <table><thead id="headers"></thead><tbody id="rows"></tbody></table>
+        </div>
+        <div class="pagination"><button type="button" id="prev">Trang trước</button><span id="page"></span><button type="button" id="next">Trang sau</button></div>
+      </details>
     </div>
-    <section id="stream-quality" class="stream-quality" hidden></section>
-    <section id="operations" class="operations" hidden></section>
-    <footer>ShopVN Data Platform · Giờ nghiệp vụ Việt Nam · <a href="http://127.0.0.1:18088" target="_blank" rel="noreferrer">Phân tích chuyên sâu trong Superset</a></footer>
+    <footer>ShopVN · Báo cáo nội bộ · Giờ Việt Nam</footer>
   </main>
 </body>
 </html>

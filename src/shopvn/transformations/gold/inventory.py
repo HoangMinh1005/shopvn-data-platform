@@ -6,39 +6,10 @@ from pyspark.sql import functions as F
 
 from shopvn.common.iceberg import replace_table
 from shopvn.common.time import utc_instant
-from shopvn.contracts.inventory import POLICY_VERSION, VN
+from shopvn.contracts.inventory import VN
 from shopvn.quality.spark import fail_if
 from shopvn.transformations.gold.dimensions import ensure_dates
 from shopvn.transformations.gold.temporal import lookup_day_versions
-
-
-def persist_policy(spark, policy, observed_at, stage, table="shopvn.ops.inventory_policy"):
-    if spark.catalog.tableExists(table):
-        if spark.table(table).count() != 1:
-            raise ValueError("Inventory policy table must contain exactly one immutable policy")
-        saved = spark.table(table).first()
-        if (
-            saved["go_live_date"] != policy.go_live_date
-            or saved["window_seconds"] != policy.window_seconds
-            or saved["policy_version"] != POLICY_VERSION
-        ):
-            raise ValueError("Inventory policy is immutable; explicit migration is required")
-    else:
-        if utc_instant(observed_at).astimezone(VN).date() != policy.go_live_date:
-            raise ValueError(
-                "First actual inventory observation must establish go-live today; no retroactive go-live"
-            )
-        data = spark.createDataFrame(
-            [(policy.go_live_date, policy.window_seconds, POLICY_VERSION)],
-            "go_live_date date,window_seconds int,policy_version string",
-        )
-        replace_table(
-            spark,
-            data.withColumn("first_observed_at", F.to_timestamp(F.lit(observed_at))),
-            table,
-            stage,
-        )
-    return policy
 
 
 def warehouse_dimension(spark, inventory, stage, table="shopvn.gold.dim_warehouse"):

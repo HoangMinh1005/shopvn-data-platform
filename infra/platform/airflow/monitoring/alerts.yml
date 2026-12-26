@@ -11,10 +11,6 @@ groups:
         for: 10s
         labels: {severity: critical}
         annotations: {summary: 'Latest direct Finance workflow failed; inspect Airflow logs'}
-      - alert: ShopVNDailyDeadlineMissed
-        expr: shopvn_daily_deadline_missed == 1
-        labels: {severity: critical}
-        annotations: {summary: 'Scheduled publication missed 08:00 Asia/Ho_Chi_Minh'}
       - alert: ShopVNReconciliationMismatch
         expr: shopvn_fin02_delta_vnd != 0
         labels: {severity: critical}
@@ -52,15 +48,7 @@ groups:
         expr: shopvn_marketplace_reconciliation_delta_vnd != 0
         labels: {severity: critical}
         annotations: {summary: 'Marketplace independent source/candidate amount mismatch'}
-      - alert: ShopVNMarketplaceDeadline
-        expr: shopvn_marketplace_deadline_missed == 1
-        labels: {severity: critical}
-        annotations: {summary: 'Current D-1 complete scheduled marketplace publication absent by 08:00 Vietnam'}
       - alert: ShopVNLogisticsFailed
         expr: shopvn_logistics_failed == 1 or shopvn_logistics_orders{result="transport_failed"} > 0
         labels: {severity: critical}
         annotations: {summary: 'Logistics workflow or transport failed; do not infer delivery failure'}
-      - alert: ShopVNLogisticsDeadline
-        expr: shopvn_logistics_deadline_missed == 1
-        labels: {severity: critical}
-        annotations: {summary: 'Current D-1 Logistics publication absent by 08:00 Vietnam'}

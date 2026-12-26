@@ -22,15 +22,16 @@ class PortalCache:
         self.pending = {}
         self.lock = Lock()
 
-    def get(self, key, load, *, refresh=False, enqueue=None):
+    def get(self, key, load, *, refresh=False, enqueue=None, ttl=None):
+        limit = self.ttl if ttl is None else ttl
         with self.lock:
             old = self.entries.get(key)
             age = self.clock() - old.loaded if old else float("inf")
             if old:
                 self.entries.move_to_end(key)
             pending = self.pending.get(key)
-            if old and ((not refresh and age < self.ttl) or (pending and age <= self.max_stale)):
-                return old, "hit" if age < self.ttl else "stale"
+            if old and ((not refresh and age < limit) or (pending and age <= self.max_stale)):
+                return old, "hit" if age < limit else "stale"
             leader = pending is None
             if leader:
                 if len(self.pending) >= self.inflight_limit:

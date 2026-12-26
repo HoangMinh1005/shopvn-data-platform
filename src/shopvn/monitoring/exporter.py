@@ -8,7 +8,7 @@ import socket
 import threading
 import time
 import urllib.request
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -17,7 +17,6 @@ from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 
 from shopvn.contracts.inventory import eod_publication_missing
 from shopvn.orchestration import ops
-from shopvn.orchestration.deadline import deadline_missed, deadline_status
 
 HEALTH = Gauge(
     "shopvn_service_up",
@@ -41,9 +40,6 @@ SOURCE_END = Gauge(
     "shopvn_source_end_date_timestamp_seconds", "Observed source business date coverage end"
 )
 OPEN_ALERTS = Gauge("shopvn_open_alerts", "Persisted unresolved alerts", ["kind"])
-DEADLINE = Gauge(
-    "shopvn_daily_deadline_missed", "Scheduled publication not completed before 08:00 Vietnam"
-)
 LAST_POLL = Gauge(
     "shopvn_monitor_last_poll_timestamp_seconds", "Last successful operational DB poll"
 )
@@ -64,7 +60,7 @@ INV_LAG = Gauge(
 )
 INV_FAILED = Gauge("shopvn_inventory_failed", "Latest inventory workflow failed")
 INV_MISSING = Gauge(
-    "shopvn_inventory_eod_missing", "Yesterday EOD absent after 00:10 VN, only since actual go-live"
+    "shopvn_inventory_eod_missing", "Yesterday EOD absent after 00:10 VN"
 )
 MKT_FILES = Gauge(
     "shopvn_marketplace_file_count",
@@ -74,7 +70,6 @@ MKT_FILES = Gauge(
 MKT_FAILED = Gauge("shopvn_marketplace_failed", "Latest marketplace workflow failed")
 LOGISTICS_COUNTS = Gauge("shopvn_logistics_orders", "Latest Logistics cohort counts", ["result"])
 LOGISTICS_FAILED = Gauge("shopvn_logistics_failed", "Latest Logistics workflow failed")
-LOGISTICS_DEADLINE = Gauge("shopvn_logistics_deadline_missed", "Current D-1 scheduled Logistics publication missed 08:00 Vietnam")
 MKT_COMPLETE = Gauge(
     "shopvn_marketplace_complete", "Latest requested all-partner coverage complete"
 )
@@ -86,10 +81,6 @@ MKT_AMOUNT = Gauge(
 MKT_DELTA = Gauge(
     "shopvn_marketplace_reconciliation_delta_vnd",
     "Candidate minus independent source; NaN when unchecked",
-)
-MKT_DEADLINE = Gauge(
-    "shopvn_marketplace_deadline_missed",
-    "Current D-1 complete scheduled publication absent by 08:00 VN",
 )
 MKT_ROWS = Gauge(
     "shopvn_marketplace_row_count", "Active scope accepted/excluded/formula-warning rows", ["kind"]
@@ -179,16 +170,8 @@ def poll():
                 logistics = conn.execute(
                     "SELECT * FROM ops.logistics_run ORDER BY started_at DESC LIMIT 1"
                 ).fetchone()
-                logistics_scheduled = conn.execute("""SELECT max(finished_at) t FROM ops.logistics_run
-                    WHERE status='success' AND run_type='scheduled' AND transport_failed=0
-                    AND start_date=end_date AND end_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1""").fetchone()["t"]
                 success = conn.execute(
                     "SELECT max(finished_at) t FROM ops.pipeline_run WHERE status='success'"
-                ).fetchone()["t"]
-                scheduled = conn.execute(
-                    """SELECT max(finished_at) t FROM ops.pipeline_run WHERE status='success'
-                       AND run_type='scheduled'
-                       AND business_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1"""
                 ).fetchone()["t"]
                 alerts = conn.execute(
                     "SELECT kind,count(*) n FROM ops.alert WHERE resolved_at IS NULL GROUP BY kind"
@@ -211,22 +194,9 @@ def poll():
                 marketplace_finished = conn.execute(
                     "SELECT max(finished_at) t FROM ops.marketplace_run WHERE published=true AND status='success'"
                 ).fetchone()["t"]
-                marketplace_scheduled = conn.execute("""SELECT max(finished_at) t FROM ops.marketplace_run WHERE status='success'
-                    AND run_type='scheduled' AND coverage_complete=true
-                    AND end_date=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date-1
-                    AND start_date=end_date""").fetchone()["t"]
             HEALTH.labels("platform_postgres").set(1)
             values["platform_postgres"] = True
             now = datetime.now(timezone.utc)
-            monitor_start = date.fromisoformat(os.environ["MONITOR_START_DATE"])
-            sla = {key: deadline_status(now, monitor_start, finish) for key, finish in (
-                ("direct", scheduled), ("marketplace", marketplace_scheduled), ("logistics", logistics_scheduled))}
-            LOGISTICS_DEADLINE.set(sla["logistics"] == "missed")
-            MKT_DEADLINE.set(
-                deadline_missed(
-                    now, date.fromisoformat(os.environ["MONITOR_START_DATE"]), marketplace_scheduled
-                )
-            )
             if marketplace:
                 for label, column in (("start", "start_date"), ("end", "end_date")):
                     MKT_DATES.labels(label).set(
@@ -276,11 +246,7 @@ def poll():
                     if marketplace["reconciliation_delta"] is not None
                     else float("nan")
                 )
-            INV_MISSING.set(
-                eod_publication_missing(
-                    now, date.fromisoformat(os.environ["INVENTORY_GO_LIVE_DATE"]), last_eod
-                )
-            )
+            INV_MISSING.set(eod_publication_missing(now, last_eod))
             INV_EOD.set(
                 datetime.combine(last_eod, datetime.min.time(), timezone.utc).timestamp()
                 if last_eod
@@ -297,11 +263,6 @@ def poll():
                 INV_OBSERVED.set(inventory_current["observed_at"].timestamp())
                 INV_QTY.set(inventory_current["stock_qty"])
             LAST_POLL.set(now.timestamp())
-            DEADLINE.set(
-                deadline_missed(
-                    now, date.fromisoformat(os.environ["MONITOR_START_DATE"]), scheduled
-                )
-            )
             if success:
                 LAST_SUCCESS.set(success.timestamp())
             if latest:
@@ -343,7 +304,6 @@ def poll():
                 "last_eod_business_date": last_eod,
                 "marketplace": marketplace,
                 "logistics": logistics,
-                "sla": sla,
                 "open_alerts": alerts,
                 "open_alerts_by_run": alert_runs,
                 "last_poll": now.isoformat(),

@@ -1,4 +1,4 @@
-"""Local persisted alert callbacks; intentionally no email/Slack sends."""
+"""Alert callbacks: state is persisted in ops.alert; delivery is optional (orchestration.notify)."""
 
 from shopvn.orchestration import ops
 from shopvn.orchestration.deadline import runtime_deadline_missed

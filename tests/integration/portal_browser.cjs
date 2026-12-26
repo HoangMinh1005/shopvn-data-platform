@@ -16,7 +16,7 @@ async function main() {
     async function select(id, path=id) {
       const control=page.locator("button[data-view='"+id+"']").last();
       await control.scrollIntoViewIfNeeded();
-      const response=page.waitForResponse(r=>r.url().includes(path==="ops"?"/api/ops":"/api/view/"+path+"?"));
+      const response=page.waitForResponse(r=>r.url().includes("/api/view/"+path+"?"));
       // Start at dispatch; exclude locator actionability and screenshots.
       const start=performance.now();
       await control.dispatchEvent("click");
@@ -28,8 +28,8 @@ async function main() {
     }
     async function present(path) {
       await page.waitForFunction(target=>{
-        const node=document.getElementById(target==="ops"?"operations":"detail");
-        return !node.hidden && (target==="ops" || (node.dataset.loadedView===target && document.querySelector("#rows tr")));
+        const node=document.getElementById("detail");
+        return !node.hidden && node.dataset.loadedView===target && document.querySelector("#rows tr");
       },path);
       // The populated rows have had a chance to paint.
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -86,20 +86,7 @@ async function main() {
     await select("inventory");
     await select("eod");
     assert.match(await page.locator("#description").innerText(),/60 giây/);
-    const simulation=await select("simulated");
-    assert.equal(simulation.origin,"simulated");
-    assert.match(await page.locator("#origin").innerText(),/mô phỏng/);
-    if (process.env.SHOPVN_VERIFY_CHANNEL_LOAD === "1") {
-      assert.ok(simulation.summary[0][1]>=128000);
-      assert.ok(simulation.has_next);
-      assert.equal(await page.locator("#chart meter").count(),14);
-      assert.match(await page.locator("#stream-quality").innerText(),/Event trùng/);
-    }
-    await page.screenshot({path:"runtime/s7/browser/simulation-desktop.png",fullPage:true});
-    const ops=await select("ops");
-    assert.equal(ops.stale,false);
-    assert.ok(Object.hasOwn(ops.sla,"logistics"));
-    results.push("real-marts-all-tabs-and-ops");
+    results.push("real-marts-all-tabs");
     await page.setViewportSize({width:2560,height:1250});
     await select("finance");
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&

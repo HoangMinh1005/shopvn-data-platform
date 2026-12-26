@@ -47,7 +47,9 @@ def sanitize(row):
 
 
 def parse_response(payload, ids):
-    ships, missing = payload["shipments"], payload["not_found"]
+    # The API omits empty arrays (a batch where every order is found has no not_found key).
+    # Identity and count checks below still require every requested ID to be answered.
+    ships, missing = payload.get("shipments", []), payload.get("not_found", [])
     if not isinstance(ships, list) or not isinstance(missing, list):
         raise ValueError("Invalid batch response shape")
     keys = [row["order_id"] for row in ships] + missing
