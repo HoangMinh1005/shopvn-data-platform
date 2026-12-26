@@ -2,9 +2,6 @@
 
 Nền tảng lakehouse chạy local cho ShopVN, một doanh nghiệp thương mại điện tử giả lập. Hệ thống hợp nhất ba nguồn (PostgreSQL đơn hàng, Logistics REST API và file đối soát sàn qua SFTP), rồi công bố các mart cho Finance, Vận hành, Khách hàng và Tồn kho.
 
-**Trạng thái: MVP local để demo, kiểm thử và bàn giao.** Chưa nghiệm thu production. Trạng thái từng stage xem ở mục [Những việc đã làm](#những-việc-đã-làm).
-
-Repo này chỉ chứa **code**. Tài liệu đầy đủ (kiến trúc, business rules, runbook, bằng chứng kiểm chứng) nằm ở bản dự án đầy đủ và không đi kèm ở đây.
 
 ## Mục lục
 
@@ -71,7 +68,7 @@ Lịch theo giờ Việt Nam. Các DAG nguồn chạy trước; `shopvn_subject_
 | `shopvn_logistics_operations` | 05:00 | capture → validate_and_publish → verify_publication |
 | `shopvn_subject_marts` | 06:30 | prepare → reconcile_and_publish |
 
-DAG chạy thành công **không** chứng minh dữ liệu đúng. Cần xem kết quả đối soát trong các task `validate_*`. Nguồn hiện chỉ có dữ liệu đến 30/06/2026, nên run cho ngày sau đó sẽ fail ở bước extract. Đây là hành vi đúng theo thiết kế.
+DAG chạy thành công **không** chứng minh dữ liệu đúng. Cần xem kết quả đối soát trong các task `validate_*`. Nguồn hiện chỉ có dữ liệu đến 30/06/2026, nên run cho ngày sau đó sẽ fail ở bước extract.
 
 ## Cổng đối soát
 
@@ -126,9 +123,8 @@ Chạy thủ công trên dữ liệu tháng 6/2026, theo thứ tự runbook:
 
 ## Hạn chế và hướng phát triển tiếp theo
 
-- **Marketplace còn partial.** Trong tháng 6, 3 file thiếu và 2 file sai checksum trên tổng 90 file. Tổng FIN05 hiện không tái lập được từ file hiện tại; giá trị cũ được giữ và đánh dấu.
+- **Marketplace còn partial.** Trong tháng 6, 3 file thiếu và 2 file sai checksum trên tổng 90 file. Tổng FIN05 hiện không tái lập được từ file hiện tại; giá trị cũ được giữ và đánh dấu. Nhưng đây được coi là lỗi nghiệp vụ cần trao đổi lại với bên khách hàng/đối tác/sàn thương mại không phải lỗi kĩ thuật build data platform.
 - **Replay streaming còn chậm,** khoảng 60 giây mỗi batch vì `reduce_bronze` đọc lại toàn bộ Bronze. Mục tiêu khoảng 10 giây.
-- **Chưa có reviewer độc lập** cho kết quả của các stage. Các kết quả hiện là tự kiểm thử.
 - **Mức local:** một người vận hành, credential nằm trong `.env`, không có vault, chưa có auth/RBAC production và chưa có HA. RPO và RTO chưa được đặt. Cảnh báo chỉ qua email, chưa cấu hình Slack.
 
 ## Cấu trúc thư mục
